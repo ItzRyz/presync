@@ -1,0 +1,255 @@
+// src/db/schema.ts
+import {
+  pgTable,
+  uuid,
+  varchar,
+  text,
+  integer,
+  boolean,
+  date,
+  time,
+  timestamp,
+  pgEnum,
+  primaryKey,
+  uniqueIndex,
+  index,
+} from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+
+// =========================================================
+// 1. DEFINISI ENUM
+// =========================================================
+
+// Enum khusus 3 Divisi Utama
+export const divisionNameEnum = pgEnum('division_name', [
+  'Web Development',
+  'UI/UX',
+  'Machine Learning',
+]);
+
+export const scanMethodEnum = pgEnum('scan_method', ['QR_CODE', 'BARCODE_128', 'MANUAL']);
+export const attendanceStatusEnum = pgEnum('attendance_status', ['PRESENT', 'LATE', 'EXCUSED']);
+export const dayOfWeekEnum = pgEnum('day_of_week', [
+  'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'
+]);
+export const cashFlowTypeEnum = pgEnum('cash_flow_type', ['IN', 'OUT']);
+
+
+// =========================================================
+// 2. MODUL DIVISI (BARU)
+// =========================================================
+
+export const divisions = pgTable('divisions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Kode singkat untuk keperluan internal/routing: 'WEB_DEV', 'UI_UX', 'ML'
+  code: varchar('code', { length: 20 }).notNull().unique(),
+  // Kode 2 digit untuk disisipkan ke barcode_id (contoh: '01' pada ISC2601009)
+  prefixCode: varchar('prefix_code', { length: 2 }).notNull().unique(),
+  // Nama resmi divisi sesuai batasan: Web Development, UI/UX, Machine Learning
+  name: divisionNameEnum('name').notNull().unique(),
+  description: text('description'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+
+// =========================================================
+// 3. MODUL AUTENTIKASI & DYNAMIC RBAC (MULTI-ROLES)
+// =========================================================
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey(), // Sinkron 1:1 dengan auth.users Supabase
+    email: varchar('email', { length: 255 }).notNull().unique(),
+    fullName: varchar('full_name', { length: 255 }).notNull(),
+    
+    // Kode Alfanumerik tanpa simbol (Contoh: "ISC2601009") - Sangat optimal untuk Barcode Code 128B/128C & QR
+    barcodeId: varchar('barcode_id', { length: 32 }).notNull().unique(),
+    
+    // Relasi ke divisi anggota
+    divisionId: uuid('division_id').references(() => divisions.id, { onDelete: 'set null' }),
+    
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // Index utama untuk lookup cepat saat proses Scan QR / Barcode 128
+    uniqueIndex('idx_users_barcode_id').on(table.barcodeId),
+    index('idx_users_division_id').on(table.divisionId),
+  ]
+);
+
+export const roles = pgTable('roles', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  code: varchar('code', { length: 50 }).notNull().unique(), // 'ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBER'
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+});
+
+// Pivot Table Dynamic RBAC (1 User -> Multi Roles)
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+    assignedAt: timestamp('assigned_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.roleId] }),
+    index('idx_user_roles_user_id').on(table.userId),
+  ]
+);
+
+
+// =========================================================
+// 4. MODUL MANAJEMEN KELAS & SCAN ABSENSI (MVP)
+// =========================================================
+
+export const classes = pgTable(
+  'classes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    // Setiap jadwal kelas rutin terikat pada 1 Divisi (Web Dev / UI/UX / ML)
+    divisionId: uuid('division_id')
+      .notNull()
+      .references(() => divisions.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 255 }).notNull(), // Contoh: "Kelas Rutin Fundamental React"
+    description: text('description'),
+    dayOfWeek: dayOfWeekEnum('day_of_week').notNull(),
+    startTime: time('start_time').notNull(),
+    endTime: time('end_time').notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_classes_division_id').on(table.divisionId),
+  ]
+);
+
+export const classSessions = pgTable(
+  'class_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    topic: varchar('topic', { length: 255 }).notNull(),
+    sessionDate: date('session_date').notNull(),
+    isOpen: boolean('is_open').default(true).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_class_sessions_date').on(table.sessionDate),
+    index('idx_class_sessions_class_id').on(table.classId),
+  ]
+);
+
+export const attendances = pgTable(
+  'attendances',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => classSessions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    scanMethod: scanMethodEnum('scan_method').notNull(),
+    status: attendanceStatusEnum('status').default('PRESENT').notNull(),
+    scannedBy: uuid('scanned_by').references(() => users.id, { onDelete: 'set null' }),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_attendance_session_user').on(table.sessionId, table.userId),
+    index('idx_attendances_user_id').on(table.userId),
+  ]
+);
+
+
+// =========================================================
+// 5. MODUL UANG KAS, LOG TRANSAKSI & BUKU BESAR (SEKUNDER)
+// =========================================================
+
+export const cashTransactions = pgTable(
+  'cash_transactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    memberId: uuid('member_id').references(() => users.id, { onDelete: 'set null' }),
+    recordedBy: uuid('recorded_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    type: cashFlowTypeEnum('type').notNull(), // 'IN' atau 'OUT'
+    category: varchar('category', { length: 100 }).notNull(),
+    amount: integer('amount').notNull(),
+    balanceBefore: integer('balance_before').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    description: text('description').notNull(),
+    transactionDate: timestamp('transaction_date', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_cash_tx_date').on(table.transactionDate),
+    index('idx_cash_tx_type').on(table.type),
+    index('idx_cash_tx_member').on(table.memberId),
+  ]
+);
+
+
+// =========================================================
+// 6. DRIZZLE RELATIONS
+// =========================================================
+
+export const divisionsRelations = relations(divisions, ({ many }) => ({
+  users: many(users),
+  classes: many(classes),
+}));
+
+export const usersRelations = relations(users, ({ one, many }) => ({
+  division: one(divisions, { fields: [users.divisionId], references: [divisions.id] }),
+  userRoles: many(userRoles),
+  attendances: many(attendances),
+  cashPayments: many(cashTransactions, { relationName: 'member_cash_payments' }),
+  recordedTransactions: many(cashTransactions, { relationName: 'cashier_recorded_tx' }),
+}));
+
+export const rolesRelations = relations(roles, ({ many }) => ({
+  userRoles: many(userRoles),
+}));
+
+export const userRolesRelations = relations(userRoles, ({ one }) => ({
+  user: one(users, { fields: [userRoles.userId], references: [users.id] }),
+  role: one(roles, { fields: [userRoles.roleId], references: [roles.id] }),
+}));
+
+export const classesRelations = relations(classes, ({ one, many }) => ({
+  division: one(divisions, { fields: [classes.divisionId], references: [divisions.id] }),
+  sessions: many(classSessions),
+  creator: one(users, { fields: [classes.createdBy], references: [users.id] }),
+}));
+
+export const classSessionsRelations = relations(classSessions, ({ one, many }) => ({
+  class: one(classes, { fields: [classSessions.classId], references: [classes.id] }),
+  attendances: many(attendances),
+}));
+
+export const attendancesRelations = relations(attendances, ({ one }) => ({
+  session: one(classSessions, { fields: [attendances.sessionId], references: [classSessions.id] }),
+  user: one(users, { fields: [attendances.userId], references: [users.id] }),
+}));
+
+export const cashTransactionsRelations = relations(cashTransactions, ({ one }) => ({
+  member: one(users, {
+    fields: [cashTransactions.memberId],
+    references: [users.id],
+    relationName: 'member_cash_payments',
+  }),
+  recorder: one(users, {
+    fields: [cashTransactions.recordedBy],
+    references: [users.id],
+    relationName: 'cashier_recorded_tx',
+  }),
+}));

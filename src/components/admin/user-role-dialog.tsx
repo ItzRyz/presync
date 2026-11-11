@@ -27,14 +27,24 @@ export function UserRoleDialog({
     userId,
     fullName,
     currentRoles,
+    availableRoles,
 }: {
     userId: string;
     fullName: string;
     currentRoles: RoleCode[];
+    availableRoles?: { code: string; name: string; description: string | null }[];
 }) {
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<RoleCode[]>(currentRoles);
     const [isPending, startTransition] = useTransition();
+
+    const roleOptions = availableRoles && availableRoles.length > 0
+        ? availableRoles.map((r) => ({
+              code: r.code as RoleCode,
+              label: r.name,
+              description: r.description ?? '',
+          }))
+        : ALL_ROLES;
 
     function toggleRole(code: RoleCode) {
         setSelected((prev) =>
@@ -66,8 +76,8 @@ export function UserRoleDialog({
                         Satu pengguna dapat memiliki beberapa role sekaligus (Dynamic RBAC).
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-3 py-2">
-                    {ALL_ROLES.map((role) => {
+                <div className="grid gap-3 py-2 max-h-[60vh] overflow-y-auto pr-1">
+                    {roleOptions.map((role) => {
                         const checked = selected.includes(role.code);
                         return (
                             <label
@@ -81,8 +91,13 @@ export function UserRoleDialog({
                                     className="mt-0.5 size-4"
                                 />
                                 <div className="grid gap-0.5">
-                                    <Label className="cursor-pointer font-mono text-xs">{role.label}</Label>
-                                    <p className="text-xs text-muted-foreground">{role.description}</p>
+                                    <div className="flex items-center gap-1.5">
+                                        <Label className="cursor-pointer font-medium text-xs">{role.label}</Label>
+                                        <span className="font-mono text-[10px] text-muted-foreground">({role.code})</span>
+                                    </div>
+                                    {role.description && (
+                                        <p className="text-xs text-muted-foreground">{role.description}</p>
+                                    )}
                                 </div>
                             </label>
                         );

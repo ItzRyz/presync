@@ -1,0 +1,183 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { UserPlus } from 'lucide-react';
+import { toast } from 'sonner';
+import { createUserAdminAction } from '@/lib/actions/user.actions';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+
+type DivisionOption = { id: string; name: string };
+type RoleOption = { id: string; code: string; name: string };
+
+export function CreateUserDialog({
+    divisions,
+    roles,
+}: {
+    divisions: DivisionOption[];
+    roles: RoleOption[];
+}) {
+    const [open, setOpen] = useState(false);
+    const [fullName, setFullName] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [divisionId, setDivisionId] = useState<string>('');
+    const [selectedRoleCodes, setSelectedRoleCodes] = useState<string[]>(['MEMBER']);
+    const [isPending, startTransition] = useTransition();
+
+    const divisionItems = [
+        { value: '', label: 'Tanpa divisi' },
+        ...divisions.map((d) => ({ value: d.id, label: d.name })),
+    ];
+
+    function toggleRole(code: string) {
+        setSelectedRoleCodes((prev) =>
+            prev.includes(code) ? prev.filter((r) => r !== code) : [...prev, code]
+        );
+    }
+
+    function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        startTransition(async () => {
+            const res = await createUserAdminAction({
+                fullName,
+                email,
+                password,
+                divisionId: divisionId || null,
+                roleCodes: selectedRoleCodes,
+            });
+
+            if (res.success) {
+                toast.success(res.message);
+                setFullName('');
+                setEmail('');
+                setPassword('');
+                setDivisionId('');
+                setSelectedRoleCodes(['MEMBER']);
+                setOpen(false);
+            } else {
+                toast.error(res.message);
+            }
+        });
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button />}>
+                <UserPlus className="size-4" />
+                Tambah Pengguna
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Tambah Pengguna Baru</DialogTitle>
+                    <DialogDescription>
+                        Akun akan dibuat langsung di database & Supabase Auth dengan barcode ID otomatis.
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="grid gap-3 py-2">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="create-fullname">Nama Lengkap</Label>
+                        <Input
+                            id="create-fullname"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            required
+                            placeholder="Contoh: Budi Santoso"
+                        />
+                    </div>
+
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="create-email">Email</Label>
+                        <Input
+                            id="create-email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            required
+                            placeholder="budi@example.com"
+                        />
+                    </div>
+
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="create-password">Password Awal</Label>
+                        <Input
+                            id="create-password"
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                            minLength={6}
+                            placeholder="Minimal 6 karakter"
+                        />
+                    </div>
+
+                    <div className="grid gap-1.5">
+                        <Label>Divisi</Label>
+                        <Select
+                            value={divisionId}
+                            onValueChange={(val) => setDivisionId(val as string)}
+                            items={divisionItems}
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Pilih divisi" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {divisionItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="grid gap-1.5 pt-1">
+                        <Label>Role Akses (Pilih Minimal 1)</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {roles.map((r) => {
+                                const checked = selectedRoleCodes.includes(r.code);
+                                return (
+                                    <label
+                                        key={r.code}
+                                        className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-xs hover:bg-muted/40"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={() => toggleRole(r.code)}
+                                            className="size-3.5"
+                                        />
+                                        <span className="font-mono">{r.name}</span>
+                                    </label>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <DialogFooter className="pt-2">
+                        <Button type="submit" disabled={isPending || selectedRoleCodes.length === 0}>
+                            {isPending ? 'Menyimpan...' : 'Simpan Pengguna'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

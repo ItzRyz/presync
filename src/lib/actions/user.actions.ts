@@ -2,23 +2,223 @@
 
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
-import { eq } from 'drizzle-orm';
-import { z } from 'zod';
+import { count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { users } from '@/lib/db/schema';
+import { divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResponse } from './auth.actions';
+import {
+    createUserAdminSchema,
+    updateUserAdminSchema,
+    deleteUserAdminSchema,
+    createRoleSchema,
+    updateRoleSchema,
+    deleteRoleSchema,
+    type CreateUserAdminInput,
+    type UpdateUserAdminInput,
+} from '@/lib/validation/admin.schema';
 
-const toggleUserStatusSchema = z.object({
-    targetUserId: z.uuid({ message: 'ID pengguna tidak valid' }),
-    isActive: z.boolean(),
-});
+export async function createUserAdminAction(
+    input: CreateUserAdminInput
+): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
 
-const adminResetPasswordSchema = z.object({
-    targetUserId: z.uuid({ message: 'ID pengguna tidak valid' }),
-    newPassword: z.string().min(6, { message: 'Password baru minimal 6 karakter' }),
-});
+        const parsed = createUserAdminSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const existingEmail = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, parsed.data.email.toLowerCase()))
+            .limit(1);
+
+        if (existingEmail.length > 0) {
+            return { success: false, message: 'Email sudah terdaftar di sistem.' };
+        }
+
+        // Cari prefix divisi
+        let prefix = '01';
+        if (parsed.data.divisionId) {
+            const div = await db
+                .select({ prefixCode: divisions.prefixCode })
+                .from(divisions)
+                .where(eq(divisions.id, parsed.data.divisionId))
+                .limit(1);
+            if (div.length > 0) prefix = div[0].prefixCode;
+        }
+
+        const supabaseAdmin = createAdminClient();
+        const { data: createdAuth, error: authError } = await supabaseAdmin.auth.admin.createUser({
+            email: parsed.data.email.toLowerCase(),
+            password: parsed.data.password,
+            email_confirm: true,
+            user_metadata: {
+                full_name: parsed.data.fullName,
+            },
+        });
+
+        if (authError || !createdAuth.user) {
+            return {
+                success: false,
+                message: 'Gagal membuat akun Supabase: ' + (authError?.message ?? 'Unknown error'),
+            };
+        }
+
+        const newUserId = createdAuth.user.id;
+        const year2d = String(new Date().getFullYear()).slice(-2);
+
+        await db.transaction(async (tx) => {
+            const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
+
+            await tx.execute(
+                sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
+            );
+            const seqResult = await tx.execute<{ seq: string }>(
+                sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
+            );
+            const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
+            const barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+
+            await tx.insert(users).values({
+                id: newUserId,
+                email: parsed.data.email.toLowerCase(),
+                fullName: parsed.data.fullName,
+                barcodeId,
+                divisionId: parsed.data.divisionId ?? null,
+                isActive: true,
+            });
+
+            if (parsed.data.roleCodes.length > 0) {
+                const targetRoles = await tx
+                    .select({ id: roles.id })
+                    .from(roles)
+                    .where(inArray(roles.code, parsed.data.roleCodes));
+
+                if (targetRoles.length > 0) {
+                    await tx
+                        .insert(userRoles)
+                        .values(targetRoles.map((r) => ({ userId: newUserId, roleId: r.id })));
+                }
+            }
+        });
+
+        revalidatePath('/admin/users');
+        return { success: true, message: `Pengguna ${parsed.data.fullName} berhasil dibuat.` };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export async function updateUserAdminAction(
+    input: UpdateUserAdminInput
+): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+
+        const parsed = updateUserAdminSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const [existing] = await db
+            .select({ id: users.id, email: users.email })
+            .from(users)
+            .where(eq(users.id, parsed.data.userId))
+            .limit(1);
+
+        if (!existing) {
+            return { success: false, message: 'Pengguna tidak ditemukan.' };
+        }
+
+        // Jika email diubah, sinkronkan ke Supabase Auth
+        if (parsed.data.email.toLowerCase() !== existing.email.toLowerCase()) {
+            const supabaseAdmin = createAdminClient();
+            const { error: updateAuthErr } = await supabaseAdmin.auth.admin.updateUserById(
+                existing.id,
+                { email: parsed.data.email.toLowerCase(), email_confirm: true }
+            );
+            if (updateAuthErr) {
+                return { success: false, message: 'Gagal update email Supabase: ' + updateAuthErr.message };
+            }
+        }
+
+        await db
+            .update(users)
+            .set({
+                fullName: parsed.data.fullName,
+                email: parsed.data.email.toLowerCase(),
+                divisionId: parsed.data.divisionId ?? null,
+            })
+            .where(eq(users.id, parsed.data.userId));
+
+        revalidatePath('/admin/users');
+        return { success: true, message: 'Profil pengguna berhasil diperbarui.' };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export async function deleteUserAdminAction(
+    targetUserId: string
+): Promise<ActionResponse> {
+    try {
+        const admin = await requireRoles(['ADMIN']);
+
+        const parsed = deleteUserAdminSchema.safeParse({ userId: targetUserId });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        if (admin.id === parsed.data.userId) {
+            return {
+                success: false,
+                message: 'Administrator tidak dapat menghapus akunnya sendiri.',
+            };
+        }
+
+        const [existing] = await db
+            .select({ id: users.id, fullName: users.fullName })
+            .from(users)
+            .where(eq(users.id, parsed.data.userId))
+            .limit(1);
+
+        if (!existing) {
+            return { success: false, message: 'Pengguna tidak ditemukan.' };
+        }
+
+        // Hapus dari database (cascade delete user_roles)
+        await db.delete(users).where(eq(users.id, parsed.data.userId));
+
+        // Hapus dari Supabase Auth
+        try {
+            const supabaseAdmin = createAdminClient();
+            await supabaseAdmin.auth.admin.deleteUser(parsed.data.userId);
+        } catch {
+            // Lanjutkan jika auth sudah terhapus
+        }
+
+        revalidatePath('/admin/users');
+        return { success: true, message: `Pengguna ${existing.fullName} berhasil dihapus.` };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
 
 export async function toggleUserActiveStatusAction(
     targetUserId: string,
@@ -27,12 +227,11 @@ export async function toggleUserActiveStatusAction(
     try {
         const admin = await requireRoles(['ADMIN']);
 
-        const parsed = toggleUserStatusSchema.safeParse({ targetUserId, isActive });
-        if (!parsed.success) {
-            return { success: false, message: parsed.error.issues[0].message };
+        if (!targetUserId) {
+            return { success: false, message: 'ID pengguna tidak valid' };
         }
 
-        if (admin.id === parsed.data.targetUserId && !parsed.data.isActive) {
+        if (admin.id === targetUserId && !isActive) {
             return {
                 success: false,
                 message: 'Administrator tidak dapat menonaktifkan akunnya sendiri.',
@@ -41,8 +240,8 @@ export async function toggleUserActiveStatusAction(
 
         const [updated] = await db
             .update(users)
-            .set({ isActive: parsed.data.isActive })
-            .where(eq(users.id, parsed.data.targetUserId))
+            .set({ isActive })
+            .where(eq(users.id, targetUserId))
             .returning({ id: users.id, fullName: users.fullName, isActive: users.isActive });
 
         if (!updated) {
@@ -72,15 +271,15 @@ export async function adminResetUserPasswordAction(
     try {
         await requireRoles(['ADMIN']);
 
-        const parsed = adminResetPasswordSchema.safeParse({ targetUserId, newPassword });
-        if (!parsed.success) {
-            return { success: false, message: parsed.error.issues[0].message };
+        if (!targetUserId || !newPassword || newPassword.length < 6) {
+            return { success: false, message: 'Password baru minimal 6 karakter.' };
         }
 
-        const existingUser = await db.query.users.findFirst({
-            where: eq(users.id, parsed.data.targetUserId),
-            columns: { id: true, fullName: true },
-        });
+        const [existingUser] = await db
+            .select({ id: users.id, fullName: users.fullName })
+            .from(users)
+            .where(eq(users.id, targetUserId))
+            .limit(1);
 
         if (!existingUser) {
             return { success: false, message: 'Pengguna tidak ditemukan.' };
@@ -88,7 +287,7 @@ export async function adminResetUserPasswordAction(
 
         const supabaseAdmin = createAdminClient();
         const { error } = await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
-            password: parsed.data.newPassword,
+            password: newPassword,
         });
 
         if (error) {
@@ -101,6 +300,366 @@ export async function adminResetUserPasswordAction(
         return {
             success: true,
             message: `Password ${existingUser.fullName} berhasil direset.`,
+        };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+// ==========================================
+// CRUD ROLES ACTIONS
+// ==========================================
+
+export async function createRoleAction(
+    input: { code: string; name: string; description?: string }
+): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+
+        const parsed = createRoleSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const existing = await db
+            .select({ id: roles.id })
+            .from(roles)
+            .where(eq(roles.code, parsed.data.code.toUpperCase()))
+            .limit(1);
+
+        if (existing.length > 0) {
+            return { success: false, message: `Kode role "${parsed.data.code}" sudah ada.` };
+        }
+
+        await db.insert(roles).values({
+            code: parsed.data.code.toUpperCase(),
+            name: parsed.data.name,
+            description: parsed.data.description ?? null,
+        });
+
+        revalidatePath('/admin/users');
+        revalidatePath('/admin/roles');
+        return { success: true, message: `Role "${parsed.data.name}" berhasil dibuat.` };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export async function updateRoleAction(
+    input: { roleId: string; name: string; description?: string }
+): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+
+        const parsed = updateRoleSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const [updated] = await db
+            .update(roles)
+            .set({
+                name: parsed.data.name,
+                description: parsed.data.description ?? null,
+            })
+            .where(eq(roles.id, parsed.data.roleId))
+            .returning({ id: roles.id, name: roles.name });
+
+        if (!updated) {
+            return { success: false, message: 'Role tidak ditemukan.' };
+        }
+
+        revalidatePath('/admin/users');
+        revalidatePath('/admin/roles');
+        return { success: true, message: `Role "${updated.name}" berhasil diperbarui.` };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export async function deleteRoleAction(
+    roleId: string
+): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+
+        const parsed = deleteRoleSchema.safeParse({ roleId });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const [existing] = await db
+            .select({ id: roles.id, code: roles.code, name: roles.name })
+            .from(roles)
+            .where(eq(roles.id, parsed.data.roleId))
+            .limit(1);
+
+        if (!existing) {
+            return { success: false, message: 'Role tidak ditemukan.' };
+        }
+
+        const SYSTEM_ROLES = ['ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBER'];
+        if (SYSTEM_ROLES.includes(existing.code)) {
+            return {
+                success: false,
+                message: `Role sistem "${existing.code}" dilindungi dan tidak dapat dihapus.`,
+            };
+        }
+
+        // Cek apakah masih digunakan
+        const usersWithRole = await db
+            .select({ count: count() })
+            .from(userRoles)
+            .where(eq(userRoles.roleId, parsed.data.roleId));
+
+        if (usersWithRole[0]?.count > 0) {
+            return {
+                success: false,
+                message: `Role masih digunakan oleh ${usersWithRole[0].count} pengguna. Lepaskan role terlebih dahulu.`,
+            };
+        }
+
+        await db.delete(roles).where(eq(roles.id, parsed.data.roleId));
+
+        revalidatePath('/admin/users');
+        revalidatePath('/admin/roles');
+        return { success: true, message: `Role "${existing.name}" berhasil dihapus.` };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export type BulkImportResult = {
+    total: number;
+    successCount: number;
+    failedCount: number;
+    errors: { row: number; email: string; reason: string }[];
+};
+
+export async function bulkImportUsersAction(
+    formData: FormData
+): Promise<ActionResponse & { data?: BulkImportResult }> {
+    try {
+        await requireRoles(['ADMIN']);
+
+        const file = formData.get('file') as File | null;
+        if (!file || file.size === 0) {
+            return { success: false, message: 'File Excel (.xlsx / .xls) wajib diunggah.' };
+        }
+
+        const buffer = await file.arrayBuffer();
+        const XLSX = await import('xlsx');
+        const workbook = XLSX.read(buffer, { type: 'array' });
+
+        const firstSheetName = workbook.SheetNames[0];
+        if (!firstSheetName) {
+            return { success: false, message: 'File Excel tidak memiliki lembar kerja (sheet).' };
+        }
+
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
+
+        if (rawRows.length === 0) {
+            return { success: false, message: 'Tidak ada baris data yang ditemukan di sheet Excel.' };
+        }
+
+        const allDivisions = await db.select().from(divisions);
+        const allRoles = await db.select().from(roles);
+
+        const divisionCodeMap = new Map<string, { id: string; prefixCode: string }>();
+        for (const div of allDivisions) {
+            divisionCodeMap.set(div.code.toUpperCase(), { id: div.id, prefixCode: div.prefixCode });
+            divisionCodeMap.set(div.name.toUpperCase(), { id: div.id, prefixCode: div.prefixCode });
+        }
+
+        const roleCodeMap = new Map<string, string>();
+        for (const r of allRoles) {
+            roleCodeMap.set(r.code.toUpperCase(), r.id);
+        }
+
+        const supabaseAdmin = createAdminClient();
+        const year2d = String(new Date().getFullYear()).slice(-2);
+
+        let successCount = 0;
+        const errors: { row: number; email: string; reason: string }[] = [];
+
+        await db.execute(
+            sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
+        );
+
+        for (let i = 0; i < rawRows.length; i++) {
+            const rowNumber = i + 2; // header baris 1
+            const row = rawRows[i];
+
+            const fullName = String(
+                row['Nama Lengkap'] ?? row['Nama'] ?? row['full_name'] ?? row['fullName'] ?? ''
+            ).trim();
+            const email = String(
+                row['Email'] ?? row['email'] ?? ''
+            ).trim().toLowerCase();
+            const password = String(
+                row['Password'] ?? row['password'] ?? 'isc123456'
+            ).trim();
+            const divisionRaw = String(
+                row['Divisi'] ?? row['divisi'] ?? row['division'] ?? ''
+            ).trim().toUpperCase();
+            const rolesRaw = String(
+                row['Role'] ?? row['Roles'] ?? row['role'] ?? 'MEMBER'
+            ).trim();
+
+            if (!fullName || fullName.length < 3) {
+                errors.push({ row: rowNumber, email, reason: 'Nama lengkap minimal 3 karakter' });
+                continue;
+            }
+
+            if (!email || !email.includes('@')) {
+                errors.push({ row: rowNumber, email, reason: 'Format email tidak valid' });
+                continue;
+            }
+
+            if (password.length < 6) {
+                errors.push({ row: rowNumber, email, reason: 'Password minimal 6 karakter' });
+                continue;
+            }
+
+            // Cek duplikasi email di database
+            const [existing] = await db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.email, email))
+                .limit(1);
+
+            if (existing) {
+                errors.push({ row: rowNumber, email, reason: 'Email sudah terdaftar di sistem' });
+                continue;
+            }
+
+            // Tentukan divisi & prefix
+            let divId: string | null = null;
+            let prefix = '01';
+            if (divisionRaw && divisionCodeMap.has(divisionRaw)) {
+                const found = divisionCodeMap.get(divisionRaw)!;
+                divId = found.id;
+                prefix = found.prefixCode;
+            }
+
+            // Parse roles (bisa comma-separated, misal: "MEMBER, CLASS_MANAGER")
+            const targetRoleIds: string[] = [];
+            const parsedRoleNames = rolesRaw
+                .split(/[,;|]/)
+                .map((s) => s.trim().toUpperCase())
+                .filter(Boolean);
+
+            for (const rName of parsedRoleNames) {
+                if (roleCodeMap.has(rName)) {
+                    targetRoleIds.push(roleCodeMap.get(rName)!);
+                }
+            }
+            if (targetRoleIds.length === 0 && roleCodeMap.has('MEMBER')) {
+                targetRoleIds.push(roleCodeMap.get('MEMBER')!);
+            }
+
+            // Buat akun di Supabase Auth
+            const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+                email,
+                password,
+                email_confirm: true,
+                user_metadata: { full_name: fullName },
+            });
+
+            if (authErr || !authData.user) {
+                errors.push({
+                    row: rowNumber,
+                    email,
+                    reason: authErr?.message ?? 'Gagal membuat akun Supabase Auth',
+                });
+                continue;
+            }
+
+            const newUserId = authData.user.id;
+
+            // Generate barcode id unik
+            try {
+                await db.transaction(async (tx) => {
+                    const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
+                    const seqResult = await tx.execute<{ seq: string }>(
+                        sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
+                    );
+                    const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
+                    const barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+
+                    await tx.insert(users).values({
+                        id: newUserId,
+                        email,
+                        fullName,
+                        barcodeId,
+                        divisionId: divId,
+                        isActive: true,
+                    });
+
+                    if (targetRoleIds.length > 0) {
+                        await tx.insert(userRoles).values(
+                            targetRoleIds.map((rId) => ({
+                                userId: newUserId,
+                                roleId: rId,
+                            }))
+                        );
+                    }
+                });
+
+                successCount++;
+            } catch (dbErr) {
+                // Rollback auth jika db gagal
+                try {
+                    await supabaseAdmin.auth.admin.deleteUser(newUserId);
+                } catch {
+                    // ignore
+                }
+                errors.push({
+                    row: rowNumber,
+                    email,
+                    reason: dbErr instanceof Error ? dbErr.message : 'Gagal menyimpan ke database',
+                });
+            }
+        }
+
+        revalidatePath('/admin/users');
+
+        const summary: BulkImportResult = {
+            total: rawRows.length,
+            successCount,
+            failedCount: errors.length,
+            errors,
+        };
+
+        if (successCount === 0) {
+            return {
+                success: false,
+                message: `Gagal mengimpor ${rawRows.length} data. Periksa detail kesalahan.`,
+                data: summary,
+            };
+        }
+
+        return {
+            success: true,
+            message: `Berhasil mengimpor ${successCount} dari ${rawRows.length} pengguna.${errors.length > 0 ? ` (${errors.length} gagal)` : ''}`,
+            data: summary,
         };
     } catch (error) {
         unstable_rethrow(error);

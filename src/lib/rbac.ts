@@ -1,10 +1,9 @@
 // src/lib/rbac.ts
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
-import { connection } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { users } from '@/lib/db';
+import { divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { createClient } from '@/lib/supabase/server';
 
 export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER';
@@ -23,7 +22,6 @@ export interface AuthUserWithRoles {
 }
 
 export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles | null> => {
-  await connection();
   const supabase = await createClient();
   const {
     data: { user: authUser },
@@ -32,32 +30,41 @@ export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles
 
   if (error || !authUser) return null;
 
-  const userProfile = await db.query.users.findFirst({
-    where: eq(users.id, authUser.id),
-    with: {
-      division: true,
-      userRoles: {
-        with: {
-          role: true,
-        },
-      },
-    },
-  });
+  const rows = await db
+    .select({
+      userId: users.id,
+      email: users.email,
+      fullName: users.fullName,
+      barcodeId: users.barcodeId,
+      isActive: users.isActive,
+      divisionId: divisions.id,
+      divisionCode: divisions.code,
+      divisionName: divisions.name,
+      roleCode: roles.code,
+    })
+    .from(users)
+    .leftJoin(divisions, eq(users.divisionId, divisions.id))
+    .leftJoin(userRoles, eq(users.id, userRoles.userId))
+    .leftJoin(roles, eq(userRoles.roleId, roles.id))
+    .where(eq(users.id, authUser.id));
 
-  if (!userProfile || !userProfile.isActive) return null;
+  if (rows.length === 0 || !rows[0].isActive) return null;
 
-  const assignedRoles = userProfile.userRoles.map((ur) => ur.role.code as RoleCode);
+  const first = rows[0];
+  const assignedRoles = rows
+    .map((r) => r.roleCode as RoleCode)
+    .filter((r): r is RoleCode => Boolean(r));
 
   return {
-    id: userProfile.id,
-    email: userProfile.email,
-    fullName: userProfile.fullName,
-    barcodeId: userProfile.barcodeId,
-    division: userProfile.division
+    id: first.userId,
+    email: first.email,
+    fullName: first.fullName,
+    barcodeId: first.barcodeId,
+    division: first.divisionId
       ? {
-          id: userProfile.division.id,
-          code: userProfile.division.code,
-          name: userProfile.division.name,
+          id: first.divisionId,
+          code: first.divisionCode!,
+          name: first.divisionName!,
         }
       : null,
     roles: assignedRoles,

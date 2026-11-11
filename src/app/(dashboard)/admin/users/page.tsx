@@ -1,6 +1,12 @@
 import { redirect } from 'next/navigation';
-import { listAllUsersWithRoles } from '@/lib/db/queries';
+import { connection } from 'next/server';
+import { listAllRoles, listAllUsersWithRoles, listDivisions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole, type RoleCode } from '@/lib/rbac';
+import { CreateUserDialog } from '@/components/admin/create-user-dialog';
+import { BulkImportUsersDialog } from '@/components/admin/bulk-import-users-dialog';
+import { EditUserDialog } from '@/components/admin/edit-user-dialog';
+import { DeleteUserDialog } from '@/components/admin/delete-user-dialog';
+import { RoleManagerDialog } from '@/components/admin/role-manager-dialog';
 import { UserRoleDialog } from '@/components/admin/user-role-dialog';
 import { UserStatusActions } from '@/components/admin/user-status-actions';
 import { Badge } from '@/components/ui/badge';
@@ -9,21 +15,33 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 export const instant = false;
 
 export default async function AdminUsersPage() {
+    await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
     if (!hasAnyRole(user.roles, ['ADMIN'])) redirect('/dashboard');
 
-    const allUsers = await listAllUsersWithRoles();
+    const [allUsers, allRoles, divisions] = await Promise.all([
+        listAllUsersWithRoles(),
+        listAllRoles(),
+        listDivisions(),
+    ]);
 
     return (
-        <div className="grid gap-5">
-            <div>
-                <h1 className="font-heading text-xl font-semibold tracking-tight">
-                    Manajemen Pengguna & Multi-Role (RBAC)
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                    Kelola hak akses multi-role, status aktif akun, dan reset password anggota.
-                </p>
+        <div className="grid gap-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                        Manajemen Pengguna & Multi-Role (RBAC)
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        Kelola data pengguna, hak akses peran multi-role, dan master roles sistem.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <RoleManagerDialog roles={allRoles} />
+                    <BulkImportUsersDialog />
+                    <CreateUserDialog divisions={divisions} roles={allRoles} />
+                </div>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
@@ -50,11 +68,11 @@ export default async function AdminUsersPage() {
                             </TableRow>
                         ) : (
                             allUsers.map((u) => {
-                                const roles = u.userRoles.map((ur) => ur.role.code as RoleCode);
+                                const userRolesList = u.userRoles.map((ur) => ur.role.code as RoleCode);
                                 return (
                                     <TableRow key={u.id}>
                                         <TableCell>
-                                            <span className="font-medium">{u.fullName}</span>
+                                            <span className="font-medium text-foreground">{u.fullName}</span>
                                             <span className="block text-xs text-muted-foreground">
                                                 {u.email}
                                             </span>
@@ -70,7 +88,7 @@ export default async function AdminUsersPage() {
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-wrap gap-1">
-                                                {roles.map((r) => (
+                                                {userRolesList.map((r) => (
                                                     <Badge
                                                         key={r}
                                                         variant="secondary"
@@ -83,16 +101,33 @@ export default async function AdminUsersPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                <EditUserDialog
+                                                    user={{
+                                                        id: u.id,
+                                                        fullName: u.fullName,
+                                                        email: u.email,
+                                                        barcodeId: u.barcodeId,
+                                                        divisionId: u.divisionId,
+                                                    }}
+                                                    divisions={divisions}
+                                                />
                                                 <UserRoleDialog
                                                     userId={u.id}
                                                     fullName={u.fullName}
-                                                    currentRoles={roles}
+                                                    currentRoles={userRolesList}
+                                                    availableRoles={allRoles}
                                                 />
                                                 <UserStatusActions
                                                     userId={u.id}
                                                     fullName={u.fullName}
                                                     barcodeId={u.barcodeId}
                                                     isActive={u.isActive}
+                                                    isSelf={u.id === user.id}
+                                                />
+                                                <DeleteUserDialog
+                                                    userId={u.id}
+                                                    fullName={u.fullName}
+                                                    barcodeId={u.barcodeId}
                                                     isSelf={u.id === user.id}
                                                 />
                                             </div>

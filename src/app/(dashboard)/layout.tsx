@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { AppTopbar } from '@/components/layout/app-topbar';
@@ -7,6 +8,7 @@ import { AppTopbar } from '@/components/layout/app-topbar';
 export const instant = false;
 
 async function DashboardShell({ children }: { children: React.ReactNode }) {
+    await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
 

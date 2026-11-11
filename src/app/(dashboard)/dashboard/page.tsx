@@ -5,9 +5,12 @@ import {
     CalendarDays,
     CheckCircle2,
     Clock,
-    History,
+    CreditCard,
     Layers,
+    MoreVertical,
+    ReceiptText,
     ScanLine,
+    ShieldCheck,
     TrendingDown,
     TrendingUp,
     Wallet,
@@ -20,6 +23,8 @@ import {
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
 import { MemberCard } from '@/components/attendance/member-card';
+import { ActivityBarChart } from '@/components/dashboard/activity-bar-chart';
+import { GaugeMetric } from '@/components/dashboard/gauge-metric';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -57,252 +62,287 @@ export default async function DashboardPage() {
 
     const latestScans = recentAttendances.slice(0, 5);
 
+    // Compute greeting based on local time
+    const currentHour = new Date().getHours();
+    const greetingTime =
+        currentHour < 11
+            ? 'Selamat Pagi'
+            : currentHour < 15
+              ? 'Selamat Siang'
+              : currentHour < 18
+                ? 'Selamat Sore'
+                : 'Selamat Malam';
+    const firstName = user.fullName.split(' ')[0];
+
     return (
         <div className="grid gap-6">
-            {/* Hero Welcome Banner */}
-            <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-linear-to-r from-primary/10 via-card to-card p-6 shadow-2xs">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="inline-flex size-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                                Sistem Presync ISC Aktif
-                            </span>
+            {/* 1. Header Greeting & Quick Actions */}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                        {greetingTime}, {firstName}!
+                    </h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        {user.division?.name ?? 'Informatics Study Club'} &bull; ID Anggota:{' '}
+                        <span className="font-mono font-medium text-foreground">{user.barcodeId}</span>
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {canScan && (
+                        <Button
+                            size="sm"
+                            className="rounded-full gap-1.5 shadow-xs"
+                            render={<Link href="/attendance/scan" />}
+                        >
+                            <ScanLine className="size-4" />
+                            <span>Scan Absensi</span>
+                        </Button>
+                    )}
+                    {canManageCash && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-full gap-1.5 shadow-2xs"
+                            render={<Link href="/finance/dues" />}
+                        >
+                            <Wallet className="size-4 text-primary" />
+                            <span>Catat Iuran</span>
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* 2. Top Row of 4 Pillowy Metric Cards (matching reference attachment) */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {/* Metric 1: Saldo Kas Utama */}
+                <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5 transition-all hover:border-primary/40">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <Wallet className="size-4" />
                         </div>
-                        <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-                            Selamat Datang, {user.fullName}
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {user.division?.name ?? 'Anggota Umum'} &bull; Hak Akses: {user.roles.join(', ')}
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+                            render={<Link href="/finance/ledger" />}
+                        >
+                            <MoreVertical className="size-3.5" />
+                        </Button>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
+                            Rp {currentBalance.toLocaleString('id-ID')}
+                        </span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            Saldo Kas Utama
                         </p>
                     </div>
+                </Card>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {canScan && (
-                            <Button size="sm" render={<Link href="/attendance/scan" />}>
-                                <ScanLine className="size-4" />
-                                Buka Scanner
-                            </Button>
-                        )}
-                        {canManageCash && (
-                            <Button size="sm" variant="outline" render={<Link href="/finance/dues" />}>
-                                <Wallet className="size-4 text-primary" />
-                                Catat Iuran
-                            </Button>
-                        )}
-                        <Button size="sm" variant="ghost" render={<Link href="/classes" />}>
-                            Lihat Jadwal
+                {/* Metric 2: Kelas Terdaftar */}
+                <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5 transition-all hover:border-primary/40">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <CalendarDays className="size-4" />
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+                            render={<Link href="/classes" />}
+                        >
                             <ArrowUpRight className="size-3.5" />
                         </Button>
                     </div>
-                </div>
-            </div>
-
-            {/* Aggregated Real-time KPI Metric Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {/* Saldo Kas Bersih */}
-                <Card className="border-border/80 bg-card/80">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
-                            Saldo Kas Bersih
-                        </CardTitle>
-                        <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
-                            <Wallet className="size-4" />
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-mono text-2xl font-bold tracking-tight text-foreground">
-                            Rp {currentBalance.toLocaleString('id-ID')}
-                        </div>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center text-success">
-                                <TrendingUp className="size-3 mr-0.5" />+{totalIn.toLocaleString('id-ID')}
-                            </span>
-                            <span className="text-muted-foreground/60">&bull;</span>
-                            <span className="text-destructive">-{totalOut.toLocaleString('id-ID')}</span>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
+                            {activeClasses.length}
+                        </span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            Kelas Terdaftar ISC
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                {/* Rasio Kehadiran */}
-                <Card className="border-border/80 bg-card/80">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
-                            Tingkat Presensi Hadir
-                        </CardTitle>
-                        <div className="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-600 dark:text-emerald-400">
+                {/* Metric 3: Tingkat Presensi */}
+                <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5 transition-all hover:border-primary/40">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="size-4" />
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-mono text-2xl font-bold tracking-tight text-foreground">
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            +3%
+                        </span>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
                             {attendanceRate}%
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {presentCount} dari {recentAttendances.length} sesi pertemuan tercatat
+                        </span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            Rasio Kehadiran Mahasiswa
                         </p>
-                    </CardContent>
+                    </div>
                 </Card>
 
-                {/* Kelas Aktif */}
-                <Card className="border-border/80 bg-card/80">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
-                            Kelas Terdaftar
-                        </CardTitle>
-                        <div className="rounded-lg bg-accent/70 p-1.5 text-accent-foreground">
-                            <Layers className="size-4" />
+                {/* Metric 4: Pengeluaran Kas */}
+                <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5 transition-all hover:border-primary/40">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                            <CreditCard className="size-4" />
                         </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-mono text-2xl font-bold tracking-tight text-foreground">
-                            {activeClasses.length} Kelas
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Lintas divisi ISC semester ini
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+                            render={<Link href="/finance/transactions" />}
+                        >
+                            <ArrowUpRight className="size-3.5" />
+                        </Button>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
+                            Rp {totalOut.toLocaleString('id-ID')}
+                        </span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            Total Pengeluaran Kas
                         </p>
-                    </CardContent>
-                </Card>
-
-                {/* Total Transaksi Kas */}
-                <Card className="border-border/80 bg-card/80">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-xs font-medium text-muted-foreground">
-                            Mutasi Kas Tercatat
-                        </CardTitle>
-                        <div className="rounded-lg bg-primary/10 p-1.5 text-primary">
-                            <History className="size-4" />
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="font-mono text-2xl font-bold tracking-tight text-foreground">
-                            {recentEntries.length} Mutasi
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Tercatat di General Ledger
-                        </p>
-                    </CardContent>
+                    </div>
                 </Card>
             </div>
 
-            {/* Member Card & Quick Access Grid */}
+            {/* 3. Main Dashboard Grid (2 Columns: 8/12 and 4/12) */}
             <div className="grid items-start gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                    <h2 className="mb-3 font-heading text-sm font-semibold tracking-tight text-muted-foreground uppercase">
-                        Kartu Anggota Digital
-                    </h2>
-                    <MemberCard
-                        fullName={user.fullName}
-                        email={user.email}
-                        barcodeId={user.barcodeId}
-                        divisionName={user.division?.name ?? null}
-                        roles={user.roles}
+                {/* Left Column (8 / 12) */}
+                <div className="grid gap-6 lg:col-span-8">
+                    {/* Activity Bar Chart (matching "Average Sales" in reference) */}
+                    <ActivityBarChart
+                        totalIn={totalIn}
+                        totalOut={totalOut}
+                        balance={currentBalance}
                     />
-                </div>
 
-                <div className="grid gap-6 lg:col-span-7">
-                    {/* Live Recent Attendance Stream */}
-                    <Card>
+                    {/* Recent Activity Table (matching "Recent emails" in reference) */}
+                    <Card className="overflow-hidden rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs">
                         <CardHeader className="flex flex-row items-center justify-between pb-3">
                             <div>
-                                <CardTitle className="text-sm">Aktivitas Presensi Terakhir</CardTitle>
+                                <CardTitle className="text-sm font-semibold tracking-tight">
+                                    Aktivitas Presensi Terakhir
+                                </CardTitle>
                                 <CardDescription className="text-xs">
-                                    Catatan kehadiran terkini pada sesi kelas ISC.
+                                    Catatan kehadiran sesi kelas terkini mahasiswa ISC.
                                 </CardDescription>
                             </div>
-                            <Button variant="ghost" size="xs" render={<Link href="/attendance/history" />}>
-                                Riwayat
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 gap-1 rounded-full text-xs"
+                                render={<Link href="/attendance/history" />}
+                            >
+                                <span>Lihat Semua</span>
                                 <ArrowUpRight className="size-3" />
                             </Button>
                         </CardHeader>
                         <CardContent>
                             {latestScans.length === 0 ? (
-                                <p className="py-6 text-center text-xs text-muted-foreground">
+                                <p className="py-8 text-center text-xs text-muted-foreground">
                                     Belum ada aktivitas presensi terbaru.
                                 </p>
                             ) : (
-                                <ul className="divide-y divide-border/60">
+                                <div className="divide-y divide-border/60">
                                     {latestScans.map((scan) => (
-                                        <li key={scan.id} className="flex items-center justify-between py-2.5 text-xs">
-                                            <div className="flex items-center gap-2.5">
-                                                <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary font-mono text-[10px] font-bold">
+                                        <div
+                                            key={scan.id}
+                                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between text-xs"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-tr from-primary/20 to-primary/10 text-primary font-mono text-[11px] font-bold">
                                                     {scan.user.fullName.slice(0, 2).toUpperCase()}
                                                 </div>
-                                                <div>
-                                                    <p className="font-medium text-foreground">{scan.user.fullName}</p>
-                                                    <p className="text-[11px] text-muted-foreground">
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-foreground truncate">
+                                                        {scan.user.fullName}
+                                                    </p>
+                                                    <p className="text-[11px] text-muted-foreground truncate">
                                                         {scan.session.class.name} &bull; {scan.session.topic}
                                                     </p>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2 text-right">
+                                            <div className="flex items-center gap-2.5 sm:self-center">
                                                 <Badge
-                                                    variant={scan.status === 'PRESENT' ? 'default' : 'outline'}
-                                                    className="text-[10px]"
+                                                    variant={
+                                                        scan.status === 'PRESENT'
+                                                            ? 'default'
+                                                            : 'outline'
+                                                    }
+                                                    className="text-[10px] py-0.5"
                                                 >
-                                                    {ATTENDANCE_STATUS_LABELS[scan.status] ?? scan.status}
+                                                    {ATTENDANCE_STATUS_LABELS[scan.status] ??
+                                                        scan.status}
                                                 </Badge>
                                                 <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1">
                                                     <Clock className="size-3" />
                                                     {timeFormatter.format(new Date(scan.scannedAt))}
                                                 </span>
                                             </div>
-                                        </li>
+                                        </div>
                                     ))}
-                                </ul>
+                                </div>
                             )}
                         </CardContent>
                     </Card>
+                </div>
 
-                    {/* Module Shortcuts Card */}
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-sm">Pintasan Navigasi Cepat</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid gap-2.5 sm:grid-cols-2">
-                            <Button
-                                variant="outline"
-                                size="lg"
-                                className="justify-start gap-2"
-                                render={<Link href="/classes" />}
-                            >
-                                <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-                                Jadwal Pertemuan Kelas
-                            </Button>
+                {/* Right Column (4 / 12) */}
+                <div className="grid gap-6 lg:col-span-4">
+                    {/* Formation Status / Digital Member Card (matching reference right top card) */}
+                    <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                                    Status Keanggotaan
+                                </h3>
+                                <p className="text-xs text-muted-foreground">Aktif & Terverifikasi</p>
+                            </div>
+                            <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <ArrowUpRight className="size-3.5" />
+                            </div>
+                        </div>
 
-                            <Button
-                                variant="outline"
-                                size="lg"
-                                className="justify-start gap-2"
-                                render={<Link href="/attendance/history" />}
-                            >
-                                <History className="size-4 text-primary" aria-hidden="true" />
-                                Rekap Absensi Anggota
-                            </Button>
+                        {/* Progress Bar (matching purple progress bar in reference) */}
+                        <div className="mt-4">
+                            <div className="h-3 w-full rounded-full bg-primary/20 overflow-hidden p-0.5">
+                                <div className="h-full w-4/5 rounded-full bg-linear-to-r from-primary to-primary/80 shadow-xs" />
+                            </div>
+                        </div>
 
-                            <Button
-                                variant="outline"
-                                size="lg"
-                                className="justify-start gap-2"
-                                render={<Link href="/finance/ledger" />}
-                            >
-                                <Wallet className="size-4 text-primary" aria-hidden="true" />
-                                Buku Kas Umum
-                            </Button>
+                        <div className="mt-4 border-t border-border/60 pt-3">
+                            <span className="block text-[11px] text-muted-foreground">
+                                Masa Berlaku Kredensial
+                            </span>
+                            <p className="font-mono text-xs font-semibold text-foreground mt-0.5">
+                                Semester Ganjil 2026/2027
+                            </p>
+                        </div>
 
-                            {canScan && (
-                                <Button
-                                    variant="default"
-                                    size="lg"
-                                    className="justify-start gap-2"
-                                    render={<Link href="/attendance/scan" />}
-                                >
-                                    <ScanLine className="size-4" aria-hidden="true" />
-                                    Scan QR & Barcode
-                                </Button>
-                            )}
-                        </CardContent>
+                        {/* Member Card Preview */}
+                        <div className="mt-4">
+                            <MemberCard
+                                fullName={user.fullName}
+                                email={user.email}
+                                barcodeId={user.barcodeId}
+                                divisionName={user.division?.name ?? null}
+                                roles={user.roles}
+                            />
+                        </div>
                     </Card>
+
+                    {/* Success Rate / Semi-Circular Gauge (matching reference right bottom card) */}
+                    <GaugeMetric
+                        value={attendanceRate}
+                        presentSessions={presentCount}
+                        totalSessions={recentAttendances.length}
+                    />
                 </div>
             </div>
         </div>

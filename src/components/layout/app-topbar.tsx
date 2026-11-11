@@ -1,94 +1,429 @@
 'use client';
 
+import { useState } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Calendar, Sparkles } from 'lucide-react';
-import type { RoleCode } from '@/lib/rbac';
+import {
+    BookOpen,
+    Calendar,
+    CalendarDays,
+    ChevronDown,
+    History,
+    IdCard,
+    LogOut,
+    Menu,
+    ReceiptText,
+    ScanLine,
+    ShieldCheck,
+    Wallet,
+} from 'lucide-react';
+import { logoutAction } from '@/lib/actions/auth.actions';
+import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
-const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
-    '/dashboard': {
-        title: 'Dashboard Utama',
-        subtitle: 'Kartu Anggota & Ringkasan Metrik',
-    },
-    '/classes': {
-        title: 'Jadwal Kelas Rutin',
-        subtitle: 'Manajemen Kelas & Sesi Pertemuan ISC',
-    },
-    '/attendance/scan': {
-        title: 'Stasiun Scan Absensi',
-        subtitle: 'Pemindai Kamera & USB Barcode Scanner',
-    },
-    '/attendance/history': {
-        title: 'Riwayat Absensi',
-        subtitle: 'Log Kehadiran & Rekapitulasi Sesi',
-    },
-    '/finance/dues': {
-        title: 'Input Uang Kas',
-        subtitle: 'Pencatatan Pembayaran Iuran Kas Anggota',
-    },
-    '/finance/transactions': {
-        title: 'Log Transaksi Kas',
-        subtitle: 'Daftar Mutasi Kas Masuk & Keluar',
-    },
-    '/finance/ledger': {
-        title: 'Buku Besar Kas Umum',
-        subtitle: 'Rekapitulasi Keuangan & Kuitansi Digital',
-    },
-    '/admin/users': {
-        title: 'Manajemen Pengguna',
-        subtitle: 'Kontrol Hak Akses & Peran Sistem (RBAC)',
-    },
+export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER' | string;
+
+function hasRole(userRoles: RoleCode[], allowed: RoleCode[]): boolean {
+    return allowed.some((r) => userRoles.includes(r));
+}
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/components/ui/sheet';
+
+type TopbarUser = {
+    fullName: string;
+    email: string;
+    barcodeId: string;
+    divisionName: string | null;
+    roles: RoleCode[];
 };
 
-export function AppTopbar({
-    user,
-}: {
-    user: {
-        fullName: string;
-        roles: RoleCode[];
-    };
-}) {
+export function AppTopbar({ user }: { user: TopbarUser }) {
     const pathname = usePathname();
+    const [mobileOpen, setMobileOpen] = useState(false);
 
-    const currentMeta = PAGE_TITLES[pathname] ?? {
-        title: pathname.startsWith('/classes/') ? 'Detail Sesi Pertemuan' : 'Ruang Kerja Presync',
-        subtitle: 'Sistem Terpadu Informatics Study Club',
-    };
+    const isAdmin = hasRole(user.roles, ['ADMIN']);
+    const canScan = hasRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
+    const canManageFinance = hasRole(user.roles, ['ADMIN', 'TREASURER']);
+
+    const isDashboardActive = pathname === '/dashboard';
+    const isClassesActive = pathname.startsWith('/classes');
+    const isAttendanceActive = pathname.startsWith('/attendance');
+    const isFinanceActive = pathname.startsWith('/finance');
+    const isAdminActive = pathname.startsWith('/admin');
+
+    const initials = user.fullName
+        ? user.fullName
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase()
+        : 'IS';
 
     return (
-        <header className="sticky top-0 z-20 hidden h-16 shrink-0 items-center justify-between border-b border-border/70 bg-card/60 px-6 backdrop-blur-md md:flex lg:px-8">
-            <div className="flex items-center gap-3 min-w-0">
-                <div className="grid gap-0.5 min-w-0">
-                    <div className="flex items-center gap-2">
-                        <h2 className="font-heading text-base font-bold tracking-tight text-foreground truncate">
-                            {currentMeta.title}
-                        </h2>
-                        <span className="hidden lg:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Sistem Online
-                        </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate hidden sm:block">
-                        {currentMeta.subtitle}
-                    </p>
+        <header className="sticky top-0 z-30 w-full backdrop-blur-xl bg-card/70 border-b border-border/50 transition-all">
+            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+                {/* 1. Left: Brand Logo & Mobile Trigger */}
+                <div className="flex items-center gap-3">
+                    {/* Mobile Menu Sheet Drawer */}
+                    <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                        <SheetTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="lg:hidden size-9 rounded-full"
+                                    aria-label="Buka menu navigasi"
+                                >
+                                    <Menu className="size-5" />
+                                </Button>
+                            }
+                        />
+                        <SheetContent side="left" className="w-72 p-5 bg-card/95 backdrop-blur-xl">
+                            <SheetHeader className="pb-4 border-b border-border/60">
+                                <SheetTitle className="flex items-center gap-2.5">
+                                    <div className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-xs">
+                                        P
+                                    </div>
+                                    <span className="font-heading font-bold text-foreground">
+                                        Presync ISC
+                                    </span>
+                                </SheetTitle>
+                            </SheetHeader>
+
+                            {/* Mobile User Summary */}
+                            <div className="my-4 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
+                                <p className="font-semibold text-foreground truncate">{user.fullName}</p>
+                                <p className="font-mono text-muted-foreground">{user.barcodeId}</p>
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                    {user.roles.map((r) => (
+                                        <Badge key={r} variant="outline" className="font-mono text-[9px]">
+                                            {r}
+                                        </Badge>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Mobile Nav Links */}
+                            <div className="grid gap-1 py-2 text-sm font-medium">
+                                <Link
+                                    href="/dashboard"
+                                    onClick={() => setMobileOpen(false)}
+                                    className={cn(
+                                        'flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors',
+                                        isDashboardActive
+                                            ? 'bg-primary/10 text-primary font-semibold'
+                                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                                    )}
+                                >
+                                    <IdCard className="size-4" />
+                                    Dashboard
+                                </Link>
+                                <Link
+                                    href="/classes"
+                                    onClick={() => setMobileOpen(false)}
+                                    className={cn(
+                                        'flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors',
+                                        isClassesActive
+                                            ? 'bg-primary/10 text-primary font-semibold'
+                                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                                    )}
+                                >
+                                    <CalendarDays className="size-4" />
+                                    Kelas & Sesi
+                                </Link>
+
+                                <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
+                                    Presensi
+                                </div>
+                                {canScan && (
+                                    <Link
+                                        href="/attendance/scan"
+                                        onClick={() => setMobileOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                    >
+                                        <ScanLine className="size-4" />
+                                        Scan Absensi
+                                    </Link>
+                                )}
+                                <Link
+                                    href="/attendance/history"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                >
+                                    <History className="size-4" />
+                                    Riwayat Absensi
+                                </Link>
+
+                                <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
+                                    Keuangan Kas
+                                </div>
+                                {canManageFinance && (
+                                    <Link
+                                        href="/finance/dues"
+                                        onClick={() => setMobileOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                    >
+                                        <Wallet className="size-4" />
+                                        Input Uang Kas
+                                    </Link>
+                                )}
+                                <Link
+                                    href="/finance/transactions"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                >
+                                    <ReceiptText className="size-4" />
+                                    Log Transaksi
+                                </Link>
+                                <Link
+                                    href="/finance/ledger"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                >
+                                    <BookOpen className="size-4" />
+                                    Buku Besar
+                                </Link>
+
+                                {isAdmin && (
+                                    <>
+                                        <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
+                                            Administrasi
+                                        </div>
+                                        <Link
+                                            href="/admin/users"
+                                            onClick={() => setMobileOpen(false)}
+                                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                        >
+                                            <ShieldCheck className="size-4" />
+                                            Manajemen Pengguna
+                                        </Link>
+                                    </>
+                                )}
+                            </div>
+
+                            <form action={logoutAction} className="mt-6 border-t border-border/60 pt-4">
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full justify-center gap-2"
+                                >
+                                    <LogOut className="size-4" />
+                                    Keluar Sesi
+                                </Button>
+                            </form>
+                        </SheetContent>
+                    </Sheet>
+
+                    {/* Desktop Brand Logo */}
+                    <Link href="/dashboard" className="flex items-center gap-2.5 group">
+                        <div className="flex size-9 items-center justify-center rounded-2xl bg-linear-to-tr from-primary to-primary/80 text-primary-foreground font-bold shadow-md shadow-primary/20 transition-transform group-hover:scale-105">
+                            P
+                        </div>
+                        <div className="hidden sm:block">
+                            <span className="font-heading text-base font-bold tracking-tight text-foreground">
+                                Presync ISC
+                            </span>
+                            <span className="block text-[10px] text-muted-foreground font-medium -mt-0.5">
+                                Informatics Study Club
+                            </span>
+                        </div>
+                    </Link>
                 </div>
-            </div>
 
-            <div className="flex items-center gap-3">
-                <div className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-                    <Calendar className="size-3.5 text-primary" />
-                    <span>ISC Semester Ganjil 2026/2027</span>
-                </div>
+                {/* 2. Center: Executive Pill Navigation Bar (Desktop) */}
+                <nav className="hidden lg:flex items-center rounded-full border border-border/50 bg-muted/40 p-1 backdrop-blur-md shadow-2xs">
+                    {/* Dashboard Tab */}
+                    <Link
+                        href="/dashboard"
+                        className={cn(
+                            'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
+                            isDashboardActive
+                                ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                : 'text-muted-foreground hover:text-foreground'
+                        )}
+                    >
+                        Dashboard
+                    </Link>
 
-                <div className="h-4 w-px bg-border hidden xl:block" />
+                    {/* Classes Tab */}
+                    <Link
+                        href="/classes"
+                        className={cn(
+                            'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
+                            isClassesActive
+                                ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                : 'text-muted-foreground hover:text-foreground'
+                        )}
+                    >
+                        Kelas & Sesi
+                    </Link>
 
-                <ThemeToggle />
+                    {/* Attendance Dropdown */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            render={
+                                <button
+                                    type="button"
+                                    className={cn(
+                                        'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
+                                        isAttendanceActive
+                                            ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    <span>Presensi</span>
+                                    <ChevronDown className="size-3 opacity-60" />
+                                </button>
+                            }
+                        />
+                        <DropdownMenuContent align="center" className="w-48 rounded-xl p-1.5">
+                            {canScan && (
+                                <DropdownMenuItem render={<Link href="/attendance/scan" />}>
+                                    <ScanLine className="size-4 mr-2 text-primary" />
+                                    <span>Stasiun Scanner</span>
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem render={<Link href="/attendance/history" />}>
+                                <History className="size-4 mr-2 text-muted-foreground" />
+                                <span>Riwayat Absensi</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
 
-                <div className="flex items-center gap-2 pl-1">
-                    <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-bold text-primary">
-                        {user.fullName.slice(0, 2).toUpperCase()}
+                    {/* Finance Dropdown */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            render={
+                                <button
+                                    type="button"
+                                    className={cn(
+                                        'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
+                                        isFinanceActive
+                                            ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    <span>Keuangan</span>
+                                    <ChevronDown className="size-3 opacity-60" />
+                                </button>
+                            }
+                        />
+                        <DropdownMenuContent align="center" className="w-52 rounded-xl p-1.5">
+                            {canManageFinance && (
+                                <DropdownMenuItem render={<Link href="/finance/dues" />}>
+                                    <Wallet className="size-4 mr-2 text-primary" />
+                                    <span>Input Uang Kas</span>
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem render={<Link href="/finance/transactions" />}>
+                                <ReceiptText className="size-4 mr-2 text-muted-foreground" />
+                                <span>Log Transaksi</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem render={<Link href="/finance/ledger" />}>
+                                <BookOpen className="size-4 mr-2 text-muted-foreground" />
+                                <span>Buku Besar Umum</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    {/* Admin Tab (Admin Only) */}
+                    {isAdmin && (
+                        <Link
+                            href="/admin/users"
+                            className={cn(
+                                'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
+                                isAdminActive
+                                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            )}
+                        >
+                            Administrasi
+                        </Link>
+                    )}
+                </nav>
+
+                {/* 3. Right: Utility Controls & User Profile Dropdown */}
+                <div className="flex items-center gap-2.5">
+                    {/* Semester Pill Indicator */}
+                    <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/40 px-3 py-1 font-mono text-[11px] text-muted-foreground">
+                        <Calendar className="size-3 text-primary" />
+                        <span>Ganjil 2026/2027</span>
                     </div>
+
+                    <ThemeToggle />
+
+                    {/* Profile Dropdown */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger
+                            render={
+                                <button
+                                    type="button"
+                                    className="flex items-center gap-2 rounded-full border border-border/60 bg-card p-1 pr-2.5 shadow-2xs hover:border-primary/50 transition-colors"
+                                >
+                                    <div className="flex size-7 items-center justify-center rounded-full bg-linear-to-tr from-primary to-primary/80 font-mono text-xs font-bold text-primary-foreground">
+                                        {initials}
+                                    </div>
+                                    <span className="hidden md:block max-w-[120px] truncate text-xs font-medium text-foreground">
+                                        {user.fullName}
+                                    </span>
+                                    <ChevronDown className="size-3 text-muted-foreground" />
+                                </button>
+                            }
+                        />
+                        <DropdownMenuContent align="end" className="w-56 rounded-xl p-2 shadow-lg">
+                            <DropdownMenuLabel className="p-2">
+                                <p className="font-semibold text-foreground text-xs leading-none truncate">
+                                    {user.fullName}
+                                </p>
+                                <p className="font-mono text-[11px] text-muted-foreground mt-1 truncate">
+                                    {user.barcodeId} &bull; {user.email}
+                                </p>
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                    {user.roles.map((r) => (
+                                        <Badge
+                                            key={r}
+                                            variant="secondary"
+                                            className="font-mono text-[9px] py-0"
+                                        >
+                                            {r}
+                                        </Badge>
+                                    ))}
+                                </div>
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem render={<Link href="/dashboard" />}>
+                                <IdCard className="size-4 mr-2 text-muted-foreground" />
+                                <span>Kartu Anggota</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <form action={logoutAction} className="w-full">
+                                <button
+                                    type="submit"
+                                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 transition-colors"
+                                >
+                                    <LogOut className="size-3.5" />
+                                    <span>Keluar Sesi</span>
+                                </button>
+                            </form>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </div>
         </header>

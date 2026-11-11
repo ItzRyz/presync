@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { applyRememberMeLifetime, REMEMBER_ME_COOKIE } from './session-cookies'
+import { env } from '@/env'
 
 /**
  * If using Fluid compute: Don't put this client in a global variable. Always create a new client within each
@@ -11,8 +12,8 @@ export async function createClient(options?: { rememberMe?: boolean }) {
   const rememberMe = options?.rememberMe ?? cookieStore.get(REMEMBER_ME_COOKIE)?.value !== 'session'
 
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    env.NEXT_PUBLIC_SUPABASE_URL!,
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
       cookies: {
         getAll() {

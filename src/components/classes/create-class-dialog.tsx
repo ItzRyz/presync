@@ -1,0 +1,112 @@
+'use client';
+
+import { useActionState, useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { createClassAction } from '@/lib/actions/class.actions';
+import { DAY_LABELS, DAYS_OF_WEEK } from '@/lib/validation/class.schema';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+type DivisionOption = { id: string; name: string };
+
+const dayItems = DAYS_OF_WEEK.map((day) => ({ value: day, label: DAY_LABELS[day] }));
+
+export function CreateClassDialog({ divisions }: { divisions: DivisionOption[] }) {
+    const [open, setOpen] = useState(false);
+    const [state, formAction, isPending] = useActionState(createClassAction, null);
+    const divisionItems = divisions.map((d) => ({ value: d.id, label: d.name }));
+
+    useEffect(() => {
+        if (!state) return;
+        if (state.success) {
+            toast.success(state.message);
+            setOpen(false);
+        } else {
+            toast.error(state.message);
+        }
+    }, [state]);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button />}>
+                <Plus />
+                Buat Kelas
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Jadwal Kelas Rutin</DialogTitle>
+                    <DialogDescription>Kelas mingguan untuk satu divisi.</DialogDescription>
+                </DialogHeader>
+                <form action={formAction} className="grid gap-3">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="class-name">Nama kelas</Label>
+                        <Input id="class-name" name="name" required minLength={3} placeholder="Fundamental React" />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="class-description">Deskripsi (opsional)</Label>
+                        <Input id="class-description" name="description" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1.5">
+                            <Label>Divisi</Label>
+                            <Select name="divisionId" items={divisionItems} required>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih divisi" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {divisionItems.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label>Hari</Label>
+                            <Select name="dayOfWeek" items={dayItems} required>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih hari" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {dayItems.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="class-start">Jam mulai</Label>
+                            <Input id="class-start" name="startTime" type="time" required />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="class-end">Jam selesai</Label>
+                            <Input id="class-end" name="endTime" type="time" required />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="submit" disabled={isPending}>
+                            {isPending ? 'Menyimpan...' : 'Simpan'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

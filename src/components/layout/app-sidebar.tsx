@@ -114,16 +114,18 @@ function SidebarNavContent({
     return (
         <div className="flex h-full flex-col justify-between gap-6">
             <div className="grid gap-5">
-                <div className="flex items-center justify-between gap-2 border-b border-sidebar-border pb-4">
-                    <div className="grid gap-0.5">
-                        <span className="font-heading text-base font-semibold tracking-tight text-sidebar-foreground">
+                <div className="flex items-center gap-3 border-b border-sidebar-border pb-4">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
+                        P
+                    </div>
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                        <span className="truncate font-heading text-base font-semibold tracking-tight text-sidebar-foreground">
                             Presync ISC
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="truncate text-xs text-muted-foreground">
                             Informatics Study Club
                         </span>
                     </div>
-                    {showThemeToggle && <ThemeToggle />}
                 </div>
 
                 <div className="rounded-lg border border-sidebar-border bg-card/70 p-3">

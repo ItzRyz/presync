@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { CalendarDays } from 'lucide-react';
 import { listClassesWithDivision, listDivisions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
@@ -36,35 +37,46 @@ export default async function ClassesPage() {
                         Daftar kelas mingguan per divisi. Klik nama kelas untuk mengelola sesi pertemuan.
                     </p>
                 </div>
-                {canManage && <CreateClassDialog divisions={divisionOptions} />}
+                {canManage && classList.length > 0 && (
+                    <CreateClassDialog divisions={divisionOptions} />
+                )}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-                <Table>
-                    <TableHeader>
-                        <TableRow className="bg-muted/40">
-                            <TableHead>Nama Kelas</TableHead>
-                            <TableHead>Divisi</TableHead>
-                            <TableHead>Jadwal Mingguan</TableHead>
-                            <TableHead>Status</TableHead>
-                            {canManage && <TableHead className="text-right">Aksi</TableHead>}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {classList.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={canManage ? 5 : 4}
-                                    className="py-8 text-center text-muted-foreground"
-                                >
-                                    Belum ada jadwal kelas rutin.{' '}
-                                    {canManage
-                                        ? 'Gunakan tombol "Buat Kelas" di kanan atas untuk menambahkan jadwal pertama.'
-                                        : 'Pengelola kelas belum menambahkan jadwal.'}
-                                </TableCell>
+            {classList.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/60 p-12 text-center shadow-2xs">
+                    <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-xs">
+                        <CalendarDays className="size-7" aria-hidden="true" />
+                    </div>
+                    <h2 className="mt-4 font-heading text-lg font-semibold tracking-tight text-foreground">
+                        Belum Ada Jadwal Kelas Rutin
+                    </h2>
+                    <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
+                        Daftar kelas mingguan belum ditambahkan. Buat kelas untuk divisi Web Development, UI/UX, atau Machine Learning untuk memulai sesi pertemuan dan presensi.
+                    </p>
+                    {canManage && (
+                        <div className="mt-6">
+                            <CreateClassDialog
+                                divisions={divisionOptions}
+                                triggerLabel="Buat Kelas Baru Sekarang"
+                                size="lg"
+                            />
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+                    <Table>
+                        <TableHeader>
+                            <TableRow className="bg-muted/40">
+                                <TableHead className="w-[32%]">Nama Kelas</TableHead>
+                                <TableHead className="w-[20%]">Divisi</TableHead>
+                                <TableHead className="w-[24%]">Jadwal Mingguan</TableHead>
+                                <TableHead className="w-[14%]">Status</TableHead>
+                                {canManage && <TableHead className="w-[10%] text-right">Aksi</TableHead>}
                             </TableRow>
-                        ) : (
-                            classList.map((c) => (
+                        </TableHeader>
+                        <TableBody>
+                            {classList.map((c) => (
                                 <TableRow key={c.id}>
                                     <TableCell>
                                         <Link
@@ -109,11 +121,11 @@ export default async function ClassesPage() {
                                         </TableCell>
                                     )}
                                 </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            )}
         </div>
     );
 }

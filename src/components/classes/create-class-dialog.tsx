@@ -23,7 +23,17 @@ type DivisionOption = { id: string; name: string };
 
 const dayItems = DAYS_OF_WEEK.map((day) => ({ value: day, label: DAY_LABELS[day] }));
 
-export function CreateClassDialog({ divisions }: { divisions: DivisionOption[] }) {
+export function CreateClassDialog({
+    divisions,
+    triggerLabel = 'Buat Kelas',
+    variant = 'default',
+    size = 'default',
+}: {
+    divisions: DivisionOption[];
+    triggerLabel?: string;
+    variant?: 'default' | 'outline' | 'secondary';
+    size?: 'default' | 'sm' | 'lg';
+}) {
     const [open, setOpen] = useState(false);
     const [state, formAction, isPending] = useActionState(createClassAction, null);
     const divisionItems = divisions.map((d) => ({ value: d.id, label: d.name }));
@@ -40,9 +50,9 @@ export function CreateClassDialog({ divisions }: { divisions: DivisionOption[] }
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger render={<Button />}>
-                <Plus />
-                Buat Kelas
+            <DialogTrigger render={<Button variant={variant} size={size} className="gap-1.5" />}>
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>{triggerLabel}</span>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>

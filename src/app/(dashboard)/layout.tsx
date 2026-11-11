@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
 import { AppSidebar } from '@/components/layout/app-sidebar';
+import { AppTopbar } from '@/components/layout/app-topbar';
 
 export const instant = false;
 
@@ -20,9 +21,17 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
                     roles: user.roles,
                 }}
             />
-            <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
-                <div className="mx-auto w-full max-w-5xl">{children}</div>
-            </main>
+            <div className="flex flex-1 flex-col min-w-0">
+                <AppTopbar
+                    user={{
+                        fullName: user.fullName,
+                        roles: user.roles,
+                    }}
+                />
+                <main className="flex-1 w-full px-4 py-6 md:px-8 md:py-8">
+                    <div className="mx-auto w-full max-w-7xl">{children}</div>
+                </main>
+            </div>
         </div>
     );
 }

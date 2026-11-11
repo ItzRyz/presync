@@ -124,7 +124,7 @@ export function SessionAttendanceManager({
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>Daftar Kehadiran — {sessionTopic}</DialogTitle>
+                        <DialogTitle>Daftar Kehadiran: {sessionTopic}</DialogTitle>
                         <DialogDescription>
                             Tanggal sesi: {sessionDate} · Total tercatat: {attendances.length} anggota
                         </DialogDescription>

@@ -37,56 +37,66 @@ export default function LoginPage() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center p-4">
-            <Card className="w-full max-w-md">
-                <CardHeader>
-                    <CardTitle>Login Sistem Absensi</CardTitle>
-                    <CardDescription>Masuk menggunakan akun terdaftar Anda</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <FormField
-                                control={form.control}
-                                name="email"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Email</FormLabel>
-                                        <FormControl>
-                                            <Input type="email" placeholder="nama@email.com" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="password"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Password</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" placeholder="••••••" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <Button type="submit" className="w-full" disabled={isPending}>
-                                {isPending ? 'Memproses...' : 'Masuk'}
-                            </Button>
-                            <div className="flex justify-between text-sm text-muted-foreground pt-2">
-                                <Link href="/register" className="hover:underline">
-                                    Daftar Akun Baru
-                                </Link>
-                                <Link href="/reset-password" className="hover:underline">
-                                    Lupa Password?
-                                </Link>
-                            </div>
-                        </form>
-                    </Form>
-                </CardContent>
-            </Card>
-        </div>
+        <Card className="w-full max-w-md shadow-xs">
+            <CardHeader>
+                <CardTitle className="text-lg">Masuk ke Akun ISC</CardTitle>
+                <CardDescription>
+                    Gunakan email terdaftar untuk mengakses kartu anggota, jadwal kelas, dan buku besar kas.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Email</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="email"
+                                            autoComplete="email"
+                                            placeholder="nama@email.com"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="password"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Password</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="password"
+                                            autoComplete="current-password"
+                                            placeholder="Minimal 6 karakter"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <Button type="submit" size="lg" className="w-full" disabled={isPending}>
+                            {isPending ? 'Memverifikasi sesi...' : 'Masuk ke Dashboard'}
+                        </Button>
+                        <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+                            <Link href="/register" className="font-medium text-foreground hover:underline">
+                                Daftar anggota baru
+                            </Link>
+                            <Link href="/reset-password" className="hover:text-foreground hover:underline">
+                                Reset password
+                            </Link>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
     );
 }

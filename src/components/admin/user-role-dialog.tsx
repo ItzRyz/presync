@@ -61,7 +61,7 @@ export function UserRoleDialog({
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Atur Multi-Role — {fullName}</DialogTitle>
+                    <DialogTitle>Atur Multi-Role: {fullName}</DialogTitle>
                     <DialogDescription>
                         Satu pengguna dapat memiliki beberapa role sekaligus (Dynamic RBAC).
                     </DialogDescription>

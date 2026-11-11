@@ -88,7 +88,7 @@ export function UserStatusActions({
                 </DialogTrigger>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Reset Password — {fullName}</DialogTitle>
+                        <DialogTitle>Reset Password: {fullName}</DialogTitle>
                         <DialogDescription>
                             Kode Anggota: <span className="font-mono font-medium">{barcodeId}</span>. Gunakan fitur ini jika anggota lupa password atau lupa kode anggotanya.
                         </DialogDescription>

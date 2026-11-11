@@ -61,7 +61,12 @@ export function CreateClassDialog({ divisions }: { divisions: DivisionOption[] }
                     <div className="grid grid-cols-2 gap-3">
                         <div className="grid gap-1.5">
                             <Label>Divisi</Label>
-                            <Select name="divisionId" items={divisionItems} required>
+                            <Select
+                                name="divisionId"
+                                items={divisionItems}
+                                defaultValue={divisionItems[0]?.value}
+                                required
+                            >
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Pilih divisi" />
                                 </SelectTrigger>
@@ -76,7 +81,12 @@ export function CreateClassDialog({ divisions }: { divisions: DivisionOption[] }
                         </div>
                         <div className="grid gap-1.5">
                             <Label>Hari</Label>
-                            <Select name="dayOfWeek" items={dayItems} required>
+                            <Select
+                                name="dayOfWeek"
+                                items={dayItems}
+                                defaultValue="MONDAY"
+                                required
+                            >
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Pilih hari" />
                                 </SelectTrigger>

@@ -30,7 +30,7 @@ export function CashTransactionForm({ members }: { members: MemberOption[] }) {
 
     const categoryItems = CASH_CATEGORIES[txType].map((c) => ({ value: c, label: c }));
     const memberItems = [
-        { value: '', label: '— Tanpa anggota spesifik (Umum) —' },
+        { value: '', label: 'Tanpa anggota spesifik (Umum)' },
         ...members.map((m) => ({
             value: m.id,
             label: `${m.fullName} (${m.barcodeId})${m.divisionName ? ` · ${m.divisionName}` : ''}`,
@@ -133,7 +133,7 @@ export function CashTransactionForm({ members }: { members: MemberOption[] }) {
                     )}
 
                     <div className="grid gap-1.5">
-                        <Label htmlFor="cash-amount">Nominal (Rp — Bilangan Bulat)</Label>
+                        <Label htmlFor="cash-amount">Nominal (Rp, Bilangan Bulat)</Label>
                         <Input
                             id="cash-amount"
                             name="amount"

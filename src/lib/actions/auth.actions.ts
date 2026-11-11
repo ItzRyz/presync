@@ -33,7 +33,13 @@ async function ensureUserProfileProvisioned(params: {
     fullName: string;
     divisionCode: 'WEB_DEV' | 'UI_UX' | 'ML';
 }) {
-    await seedInitialData();
+    const existingDivision = await db.query.divisions.findFirst({
+        where: eq(divisions.code, params.divisionCode),
+        columns: { id: true },
+    });
+    if (!existingDivision) {
+        await seedInitialData();
+    }
 
     await db.transaction(async (tx) => {
         const existing = await tx.query.users.findFirst({
@@ -116,30 +122,38 @@ export async function registerAction(input: RegisterInput): Promise<ActionRespon
         return { success: false, message: parsed.error.issues[0].message };
     }
 
-    const supabase = await createClient();
-
-    const { data, error } = await supabase.auth.signUp({
+    const supabaseAdmin = createAdminClient();
+    const { data: createdData, error: createError } = await supabaseAdmin.auth.admin.createUser({
         email: parsed.data.email,
         password: parsed.data.password,
-        options: {
-            data: {
-                full_name: parsed.data.fullName,
-                division_code: parsed.data.divisionCode,
-            },
+        email_confirm: true,
+        user_metadata: {
+            full_name: parsed.data.fullName,
+            division_code: parsed.data.divisionCode,
         },
     });
 
-    if (error) {
-        return { success: false, message: error.message };
+    if (createError) {
+        return { success: false, message: createError.message };
     }
 
-    if (data.user) {
+    if (createdData.user) {
         await ensureUserProfileProvisioned({
-            userId: data.user.id,
+            userId: createdData.user.id,
             email: parsed.data.email,
             fullName: parsed.data.fullName,
             divisionCode: parsed.data.divisionCode,
         });
+    }
+
+    const supabase = await createClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: parsed.data.email,
+        password: parsed.data.password,
+    });
+
+    if (signInError) {
+        return { success: false, message: signInError.message };
     }
 
     revalidatePath('/', 'layout');

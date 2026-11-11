@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  devIndicators: {
+    position: "bottom-right",
+  },
   turbopack: {
     rules: {
       "*.css": {

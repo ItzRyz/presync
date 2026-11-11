@@ -47,84 +47,101 @@ export default function ResetPasswordPage() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center p-4">
-            <Card className="w-full max-w-md">
-                <CardHeader>
-                    <CardTitle>Reset Password</CardTitle>
-                    <CardDescription>Perbarui password akun terdaftar secara langsung</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <FormField
-                                control={form.control}
-                                name="email"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Email Terdaftar</FormLabel>
-                                        <FormControl>
-                                            <Input type="email" placeholder="nama@email.com" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="barcodeId"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Kode Anggota (Barcode ID)</FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                placeholder="ISC2601009"
-                                                className="font-mono uppercase"
-                                                {...field}
-                                                onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="newPassword"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Password Baru</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" placeholder="••••••" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="confirmPassword"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Konfirmasi Password Baru</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" placeholder="••••••" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <Button type="submit" className="w-full" disabled={isPending}>
-                                {isPending ? 'Memproses...' : 'Perbarui Password'}
-                            </Button>
-                            <div className="pt-2 text-center text-sm text-muted-foreground">
-                                <Link href="/login" className="hover:underline">
-                                    Kembali ke Login
-                                </Link>
-                            </div>
-                        </form>
-                    </Form>
-                </CardContent>
-            </Card>
-        </div>
+        <Card className="w-full max-w-md shadow-xs">
+            <CardHeader>
+                <CardTitle className="text-lg">Reset Password Anggota</CardTitle>
+                <CardDescription>
+                    Verifikasi identitas menggunakan kombinasi Email dan Kode Anggota (Barcode ID) Anda.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="email"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Email Terdaftar</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="email"
+                                            autoComplete="email"
+                                            placeholder="nama@email.com"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="barcodeId"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Kode Anggota (Barcode ID)</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            placeholder="ISC2601009"
+                                            className="font-mono uppercase"
+                                            {...field}
+                                            onChange={(e) =>
+                                                field.onChange(e.target.value.toUpperCase())
+                                            }
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="newPassword"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Password Baru</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="password"
+                                            autoComplete="new-password"
+                                            placeholder="Minimal 6 karakter"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="confirmPassword"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Konfirmasi Password Baru</FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            type="password"
+                                            autoComplete="new-password"
+                                            placeholder="Ulangi password baru"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <Button type="submit" size="lg" className="w-full" disabled={isPending}>
+                            {isPending ? 'Memperbarui password...' : 'Simpan Password Baru'}
+                        </Button>
+                        <div className="border-t border-border pt-3 text-center text-xs text-muted-foreground">
+                            <Link href="/login" className="font-medium text-foreground hover:underline">
+                                Kembali ke halaman masuk
+                            </Link>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
     );
 }

@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation';
 import { listAttendanceHistoryForUser, listRecentAttendanceHistory } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
+import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ExportCsvButton } from '@/components/ui/export-csv-button';
 
-const METHOD_LABELS = { QR_CODE: 'QR', BARCODE_128: 'Code 128', MANUAL: 'Manual' } as const;
+export const instant = false;
+
+const METHOD_LABELS = { QR_CODE: 'QR Code', BARCODE_128: 'Code 128', MANUAL: 'Input Manual' } as const;
 
 const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'medium',
@@ -18,58 +22,116 @@ export default async function AttendanceHistoryPage() {
 
     // Pengelola kelas melihat semua catatan terbaru; anggota hanya riwayatnya sendiri.
     const showAll = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
-    const records = showAll ? await listRecentAttendanceHistory() : await listAttendanceHistoryForUser(user.id);
+    const records = showAll
+        ? await listRecentAttendanceHistory()
+        : await listAttendanceHistoryForUser(user.id);
+
+    const csvHeaders = [
+        'Waktu Tercatat',
+        ...(showAll ? ['Nama Anggota', 'Barcode ID'] : []),
+        'Kelas',
+        'Divisi',
+        'Topik Sesi',
+        'Status Kehadiran',
+        'Metode Pindai',
+    ];
+
+    const csvRows = records.map((r) => [
+        new Date(r.scannedAt).toISOString(),
+        ...(showAll ? [r.user.fullName, r.user.barcodeId] : []),
+        r.session.class.name,
+        r.session.class.division?.name || '-',
+        r.session.topic,
+        ATTENDANCE_STATUS_LABELS[r.status] || r.status,
+        METHOD_LABELS[r.scanMethod] || r.scanMethod,
+    ]);
 
     return (
-        <div className="grid gap-4">
-            <div>
-                <h1 className="text-lg font-semibold">Riwayat Absensi</h1>
-                <p className="text-sm text-muted-foreground">
-                    {showAll ? '100 catatan kehadiran terbaru.' : 'Catatan kehadiran Anda.'}
-                </p>
+        <div className="grid gap-5">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                    <h1 className="font-heading text-xl font-semibold tracking-tight">
+                        Riwayat Absensi
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        {showAll
+                            ? 'Menampilkan 100 catatan kehadiran terbaru seluruh anggota.'
+                            : 'Daftar kehadiran Anda pada sesi pertemuan kelas ISC.'}
+                    </p>
+                </div>
+                <ExportCsvButton
+                    filename={`riwayat-presensi-isc-${new Date().toISOString().slice(0, 10)}`}
+                    headers={csvHeaders}
+                    rows={csvRows}
+                    label="Ekspor Riwayat CSV"
+                />
             </div>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Waktu scan</TableHead>
-                        {showAll && <TableHead>Anggota</TableHead>}
-                        <TableHead>Kelas</TableHead>
-                        <TableHead>Topik</TableHead>
-                        <TableHead>Metode</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {records.length === 0 ? (
-                        <TableRow>
-                            <TableCell colSpan={showAll ? 5 : 4} className="text-center text-muted-foreground">
-                                Belum ada catatan kehadiran.
-                            </TableCell>
+
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
+                <Table>
+                    <TableHeader>
+                        <TableRow className="bg-muted/40">
+                            <TableHead>Waktu Tercatat</TableHead>
+                            {showAll && <TableHead>Anggota</TableHead>}
+                            <TableHead>Kelas & Divisi</TableHead>
+                            <TableHead>Topik Sesi</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Metode</TableHead>
                         </TableRow>
-                    ) : (
-                        records.map((r) => (
-                            <TableRow key={r.id}>
-                                <TableCell>{dateTimeFormatter.format(r.scannedAt)}</TableCell>
-                                {showAll && (
-                                    <TableCell>
-                                        {r.user.fullName}{' '}
-                                        <span className="font-mono text-xs text-muted-foreground">{r.user.barcodeId}</span>
-                                    </TableCell>
-                                )}
-                                <TableCell>
-                                    {r.session.class.name}
-                                    <span className="block text-xs text-muted-foreground">
-                                        {r.session.class.division.name}
-                                    </span>
-                                </TableCell>
-                                <TableCell>{r.session.topic}</TableCell>
-                                <TableCell>
-                                    <Badge variant="outline">{METHOD_LABELS[r.scanMethod]}</Badge>
+                    </TableHeader>
+                    <TableBody>
+                        {records.length === 0 ? (
+                            <TableRow>
+                                <TableCell
+                                    colSpan={showAll ? 6 : 5}
+                                    className="py-8 text-center text-muted-foreground"
+                                >
+                                    Belum ada catatan kehadiran. Hadiri sesi kelas dan pindai Kartu Anggota Anda untuk mencatat kehadiran.
                                 </TableCell>
                             </TableRow>
-                        ))
-                    )}
-                </TableBody>
-            </Table>
+                        ) : (
+                            records.map((r) => (
+                                <TableRow key={r.id}>
+                                    <TableCell className="font-mono text-xs">
+                                        {dateTimeFormatter.format(r.scannedAt)}
+                                    </TableCell>
+                                    {showAll && (
+                                        <TableCell>
+                                            <span className="font-medium">{r.user.fullName}</span>
+                                            <span className="block font-mono text-xs text-muted-foreground">
+                                                {r.user.barcodeId}
+                                            </span>
+                                        </TableCell>
+                                    )}
+                                    <TableCell>
+                                        <span className="font-medium">{r.session.class.name}</span>
+                                        <span className="block text-xs text-muted-foreground">
+                                            {r.session.class.division.name}
+                                        </span>
+                                    </TableCell>
+                                    <TableCell>{r.session.topic}</TableCell>
+                                    <TableCell>
+                                        <Badge
+                                            variant={
+                                                r.status === 'PRESENT'
+                                                    ? 'default'
+                                                    : r.status === 'LATE'
+                                                      ? 'secondary'
+                                                      : 'outline'
+                                            }
+                                        >
+                                            {ATTENDANCE_STATUS_LABELS[r.status]}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline">{METHOD_LABELS[r.scanMethod]}</Badge>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
         </div>
     );
 }

@@ -3,6 +3,8 @@ import { listOpenSessions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { ScanStation } from '@/components/attendance/scan-station';
 
+export const instant = false;
+
 export default async function AttendanceScanPage() {
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
@@ -12,14 +14,18 @@ export default async function AttendanceScanPage() {
     const sessions = await listOpenSessions();
     const options = sessions.map((s) => ({
         id: s.id,
-        label: `${s.class.name} · ${s.topic} (${s.sessionDate})`,
+        label: `${s.class.name} (${s.class.division.name}) - ${s.topic} [${s.sessionDate}]`,
     }));
 
     return (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
             <div>
-                <h1 className="text-lg font-semibold">Scan Absensi</h1>
-                <p className="text-sm text-muted-foreground">Mendukung QR Code dan Barcode Code 128.</p>
+                <h1 className="font-heading text-xl font-semibold tracking-tight">
+                    Stasiun Scan Absensi
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                    Pilih sesi kelas yang aktif, lalu arahkan kamera ke QR Code atau Barcode Code 128 milik anggota.
+                </p>
             </div>
             <ScanStation sessions={options} />
         </div>

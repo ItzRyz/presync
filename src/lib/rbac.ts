@@ -1,6 +1,7 @@
 // src/lib/rbac.ts
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db';
@@ -22,6 +23,7 @@ export interface AuthUserWithRoles {
 }
 
 export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles | null> => {
+  await connection();
   const supabase = await createClient();
   const {
     data: { user: authUser },

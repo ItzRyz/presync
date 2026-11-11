@@ -4,6 +4,8 @@ import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { CashTransactionForm } from '@/components/finance/cash-transaction-form';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
+export const instant = false;
+
 export default async function FinanceDuesPage() {
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
@@ -18,17 +20,21 @@ export default async function FinanceDuesPage() {
         <div className="grid gap-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-lg font-semibold">Pendataan Uang Kas</h1>
+                    <h1 className="font-heading text-xl font-semibold tracking-tight">
+                        Pendataan Uang Kas
+                    </h1>
                     <p className="text-sm text-muted-foreground">
                         Pencatatan iuran kas anggota (IN) dan pengeluaran operasional (OUT).
                     </p>
                 </div>
-                <Card className="min-w-48">
+                <Card className="min-w-52 border-primary/25 bg-accent/40">
                     <CardHeader className="pb-1">
-                        <CardTitle className="text-xs text-muted-foreground">Saldo Kas Saat Ini</CardTitle>
+                        <CardTitle className="text-xs text-muted-foreground">
+                            Saldo Kas Saat Ini
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-lg font-semibold">
+                        <p className="font-mono text-lg font-semibold text-primary">
                             Rp {summary.currentBalance.toLocaleString('id-ID')}
                         </p>
                     </CardContent>

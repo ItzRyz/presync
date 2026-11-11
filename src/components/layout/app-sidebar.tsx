@@ -112,26 +112,28 @@ function SidebarNavContent({
     })).filter((group) => group.items.length > 0);
 
     return (
-        <div className="flex h-full flex-col justify-between gap-6">
-            <div className="grid gap-5">
-                <div className="flex items-center gap-3 border-b border-sidebar-border pb-4">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
-                        P
-                    </div>
-                    <div className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="truncate font-heading text-base font-semibold tracking-tight text-sidebar-foreground">
-                            Presync ISC
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                            Informatics Study Club
-                        </span>
-                    </div>
+        <div className="flex h-full w-full min-w-0 flex-col justify-between gap-4">
+            {/* Header / Brand */}
+            <div className="flex items-center gap-3 border-b border-sidebar-border pb-3 shrink-0">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold shadow-xs">
+                    P
                 </div>
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                    <span className="truncate font-heading text-base font-semibold tracking-tight text-sidebar-foreground">
+                        Presync ISC
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                        Informatics Study Club
+                    </span>
+                </div>
+            </div>
 
-                <div className="rounded-lg border border-sidebar-border bg-card/70 p-3">
-                    <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-foreground">
+            {/* Scrollable Nav & Profile */}
+            <div className="flex flex-1 flex-col gap-4 min-w-0 overflow-y-auto pr-1">
+                <div className="rounded-lg border border-sidebar-border bg-card/70 p-3 min-w-0 shrink-0">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-foreground" title={user.fullName}>
                                 {user.fullName}
                             </p>
                             <p className="truncate font-mono text-xs text-muted-foreground">
@@ -139,12 +141,12 @@ function SidebarNavContent({
                             </p>
                         </div>
                         {user.divisionName && (
-                            <Badge variant="secondary" className="shrink-0">
+                            <Badge variant="secondary" className="shrink-0 text-[10px] max-w-[105px] truncate">
                                 {user.divisionName}
                             </Badge>
                         )}
                     </div>
-                    <div className="mt-2.5 flex flex-wrap gap-1">
+                    <div className="mt-2 flex flex-wrap gap-1">
                         {user.roles.map((r) => (
                             <Badge key={r} variant="outline" className="font-mono text-[10px]">
                                 {r}
@@ -153,13 +155,13 @@ function SidebarNavContent({
                     </div>
                 </div>
 
-                <nav aria-label="Menu utama" className="grid gap-4">
+                <nav aria-label="Menu utama" className="grid gap-4 min-w-0">
                     {visibleGroups.map((group) => (
-                        <div key={group.title} className="grid gap-1">
+                        <div key={group.title} className="grid gap-1 min-w-0">
                             <p className="px-2.5 text-xs font-medium text-muted-foreground">
                                 {group.title}
                             </p>
-                            <div className="grid gap-0.5">
+                            <div className="grid gap-0.5 min-w-0">
                                 {group.items.map((item) => {
                                     const active = isRouteActive(pathname, item.href);
                                     const Icon = item.icon;
@@ -170,7 +172,7 @@ function SidebarNavContent({
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
                                             className={cn(
-                                                'flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
+                                                'flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors min-w-0',
                                                 active
                                                     ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground ring-1 ring-sidebar-primary/25'
                                                     : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
@@ -185,7 +187,7 @@ function SidebarNavContent({
                                                 )}
                                                 aria-hidden="true"
                                             />
-                                            <span>{item.label}</span>
+                                            <span className="truncate">{item.label}</span>
                                         </Link>
                                     );
                                 })}
@@ -195,11 +197,12 @@ function SidebarNavContent({
                 </nav>
             </div>
 
-            <form action={logoutAction} className="border-t border-sidebar-border pt-4">
+            {/* Logout Footer */}
+            <form action={logoutAction} className="border-t border-sidebar-border pt-3 shrink-0">
                 <Button
                     type="submit"
                     variant="outline"
-                    size="lg"
+                    size="sm"
                     className="w-full justify-center gap-2"
                 >
                     <LogOut className="size-4" aria-hidden="true" />
@@ -241,7 +244,7 @@ export function AppSidebar({
                         >
                             <Menu className="size-4" aria-hidden="true" />
                         </SheetTrigger>
-                        <SheetContent side="left" className="w-72 bg-sidebar p-5">
+                        <SheetContent side="left" className="w-72 bg-sidebar p-4 overflow-hidden">
                             <SheetHeader className="sr-only">
                                 <SheetTitle>Navigasi Presync ISC</SheetTitle>
                             </SheetHeader>
@@ -266,7 +269,7 @@ export function AppSidebar({
             </header>
 
             {/* Sidebar Desktop (>= md) */}
-            <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar p-5 md:sticky md:top-0 md:flex md:h-screen md:flex-col">
+            <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar p-4 md:sticky md:top-0 md:flex md:h-screen md:flex-col overflow-hidden">
                 <SidebarNavContent user={user} pathname={pathname} />
             </aside>
         </>

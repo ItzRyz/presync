@@ -1,12 +1,20 @@
-import "server-only";
-
+import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
 import {
     clientEnvironmentSchema,
     httpsUrlSchema,
     postgresConnectionUrlSchema,
-} from "@/lib/validation/schemas/environment.schema";
+} from "@/lib/validation/environment.schema";
 import { getPostgresTlsQueryParameters } from "@/lib/db/connection";
+
+// Pastikan .env.local terbaca saat dijalankan di luar Next.js (mis. drizzle-kit / CLI).
+if (typeof window === "undefined") {
+    loadDotenv({ path: [".env.local", ".env"], quiet: true });
+}
+
+/** Mengubah string kosong "" pada variabel .env opsional menjadi undefined. */
+const emptyToUndefined = (val: unknown) =>
+    typeof val === "string" && val.trim() === "" ? undefined : val;
 
 const serverSchema = z.object({
     NODE_ENV: z
@@ -15,24 +23,41 @@ const serverSchema = z.object({
 
     DATABASE_URL: postgresConnectionUrlSchema,
 
-    DATABASE_SSL_CA: z.string().trim().min(1).transform((value) => value.replace(/\\n/g, "\n")).optional(),
+    DATABASE_SSL_CA: z.preprocess(
+        emptyToUndefined,
+        z
+            .string()
+            .trim()
+            .min(1)
+            .transform((value) => value.replace(/\\n/g, "\n"))
+            .optional()
+    ),
 
-    DIRECT_URL: postgresConnectionUrlSchema.optional(),
+    DIRECT_URL: z.preprocess(emptyToUndefined, postgresConnectionUrlSchema.optional()),
 
-    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    DATABASE_POOL_MAX: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1).max(50).default(10)
+    ),
 
     SUPABASE_SERVICE_ROLE_KEY: z
-        .string()
-        .min(1, "SUPABASE_SERVICE_ROLE_KEY is required")
-        .optional(),
+        .string({
+            message:
+                "SUPABASE_SERVICE_ROLE_KEY wajib diisi di .env.local (Supabase Dashboard -> Settings -> API -> service_role)",
+        })
+        .trim()
+        .min(
+            1,
+            "SUPABASE_SERVICE_ROLE_KEY wajib diisi di .env.local (Supabase Dashboard -> Settings -> API -> service_role)"
+        ),
 
-    CRON_SECRET: z
-        .string()
-        .min(32, "CRON_SECRET must be at least 32 characters")
-        .optional(),
+    CRON_SECRET: z.preprocess(
+        emptyToUndefined,
+        z.string().min(32, "CRON_SECRET must be at least 32 characters").optional()
+    ),
 
-    UPSTASH_REDIS_REST_URL: httpsUrlSchema.optional(),
-    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+    UPSTASH_REDIS_REST_URL: z.preprocess(emptyToUndefined, httpsUrlSchema.optional()),
+    UPSTASH_REDIS_REST_TOKEN: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 }).superRefine((values, context) => {
     if (values.NODE_ENV !== "production") {
         return;
@@ -44,22 +69,6 @@ const serverSchema = z.object({
             code: "custom",
             path: ["DATABASE_URL"],
             message: `Remove PostgreSQL TLS query options (${tlsQueryParameters.join(", ")}) from DATABASE_URL in production; TLS is configured and verified by the application.`,
-        });
-    }
-
-    if (!values.UPSTASH_REDIS_REST_URL) {
-        context.addIssue({
-            code: "custom",
-            path: ["UPSTASH_REDIS_REST_URL"],
-            message: "Required in production because API routes use rate limiting.",
-        });
-    }
-
-    if (!values.UPSTASH_REDIS_REST_TOKEN) {
-        context.addIssue({
-            code: "custom",
-            path: ["UPSTASH_REDIS_REST_TOKEN"],
-            message: "Required in production because API routes use rate limiting.",
         });
     }
 });
@@ -98,13 +107,17 @@ const clientEnv = clientEnvironmentSchema.safeParse({
 });
 
 if (!serverEnv.success) {
+    const detailedErrors = serverEnv.error.issues
+        .map((issue) => `- ${issue.path.join(".") || "env"}: ${issue.message}`)
+        .join("\n");
+
     console.error(
-        "Invalid server environment variables:",
+        "Invalid server environment variables:\n" + detailedErrors,
         z.treeifyError(serverEnv.error),
     );
 
     throw new Error(
-        "Invalid server environment variables",
+        `Invalid server environment variables:\n${detailedErrors}`,
     );
 }
 

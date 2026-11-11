@@ -1,11 +1,32 @@
-import "server-only";
-
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { db } from "../client";
 import {
     users,
 } from "../schema";
+
+export async function listActiveMembers() {
+    return db.query.users.findMany({
+        where: eq(users.isActive, true),
+        orderBy: asc(users.fullName),
+        columns: { id: true, fullName: true, barcodeId: true, email: true },
+        with: { division: { columns: { name: true } } },
+    });
+}
+
+export async function listAllUsersWithRoles() {
+    return db.query.users.findMany({
+        orderBy: asc(users.fullName),
+        with: {
+            division: true,
+            userRoles: {
+                with: {
+                    role: true,
+                },
+            },
+        },
+    });
+}
 
 export async function findUserById(
     userId: string,

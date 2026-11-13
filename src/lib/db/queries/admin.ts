@@ -3,6 +3,7 @@ import { db } from '../client';
 import {
     appMenus,
     attendances,
+    batches,
     cashTransactions,
     classes,
     classSessions,
@@ -304,5 +305,54 @@ export async function listAdminCashTransactionsRecent(limit = 100) {
         .leftJoin(users, eq(cashTransactions.memberId, users.id))
         .orderBy(desc(cashTransactions.transactionDate))
         .limit(limit);
+}
+
+const DEFAULT_BATCH_DEFS = [
+    { code: '01', name: 'Batch 01', description: 'Angkatan awal / default sistem' },
+    { code: '03', name: 'Batch 03', description: 'Angkatan reguler 03' },
+    { code: '3.5', name: 'Batch 3.5', description: 'Sub-batch 3.5' },
+    { code: '03-ICC', name: 'Batch 03-ICC', description: 'Angkatan 03 kelas ICC' },
+];
+
+export async function ensureDefaultBatches() {
+    const existing = await db.select({ id: batches.id }).from(batches).limit(1);
+    if (existing.length === 0) {
+        await db.insert(batches).values(DEFAULT_BATCH_DEFS).onConflictDoNothing();
+        // Sinkronkan batch_id user existing yang sudah punya kode batch
+        await db.execute(
+            sql`UPDATE users u SET batch_id = b.id FROM batches b WHERE u.batch = b.code AND u.batch_id IS NULL`
+        );
+    }
+}
+
+export async function listBatches() {
+    await ensureDefaultBatches();
+    return db
+        .select({
+            id: batches.id,
+            code: batches.code,
+            name: batches.name,
+            isActive: batches.isActive,
+        })
+        .from(batches)
+        .orderBy(asc(batches.code));
+}
+
+export async function listBatchesWithStats() {
+    await ensureDefaultBatches();
+    return db
+        .select({
+            id: batches.id,
+            code: batches.code,
+            name: batches.name,
+            description: batches.description,
+            isActive: batches.isActive,
+            createdAt: batches.createdAt,
+            memberCount: sql<number>`count(${users.id})::int`,
+        })
+        .from(batches)
+        .leftJoin(users, eq(batches.code, users.batch))
+        .groupBy(batches.id)
+        .orderBy(asc(batches.code));
 }
 

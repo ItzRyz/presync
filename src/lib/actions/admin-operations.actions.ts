@@ -5,6 +5,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import {
     attendances,
+    batches,
     cashTransactions,
     classes,
     classSessions,
@@ -13,16 +14,21 @@ import {
 } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import {
+    createBatchSchema,
     createDivisionSchema,
     deleteAttendanceAdminSchema,
+    deleteBatchSchema,
     deleteCashTransactionAdminSchema,
     deleteClassAdminSchema,
     deleteDivisionSchema,
     deleteSessionAdminSchema,
     updateAttendanceStatusAdminSchema,
+    updateBatchSchema,
     updateDivisionSchema,
+    type CreateBatchInput,
     type CreateDivisionInput,
     type UpdateAttendanceStatusAdminInput,
+    type UpdateBatchInput,
     type UpdateDivisionInput,
 } from '@/lib/validation/admin.schema';
 
@@ -170,6 +176,154 @@ export async function deleteDivisionAction(divisionId: string): Promise<ActionRe
         return {
             success: false,
             message: err instanceof Error ? err.message : 'Gagal menghapus divisi.',
+        };
+    }
+}
+
+// =========================================================
+// 1B. CRUD MASTER BATCH
+// =========================================================
+
+export async function createBatchAction(input: CreateBatchInput): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+        const parsed = createBatchSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const { code, name, description, isActive } = parsed.data;
+        const [dup] = await db
+            .select({ id: batches.id })
+            .from(batches)
+            .where(eq(batches.code, code))
+            .limit(1);
+
+        if (dup) {
+            return { success: false, message: `Kode batch ${code} sudah terdaftar.` };
+        }
+
+        await db.insert(batches).values({
+            code,
+            name: name.trim(),
+            description: description?.trim() || null,
+            isActive,
+        });
+
+        revalidatePath('/admin/batches');
+        revalidatePath('/admin/users');
+        return { success: true, message: `Batch ${code} (${name}) berhasil ditambahkan.` };
+    } catch (err) {
+        console.error('createBatchAction error:', err);
+        return {
+            success: false,
+            message: err instanceof Error ? err.message : 'Gagal menambahkan batch.',
+        };
+    }
+}
+
+export async function updateBatchAction(input: UpdateBatchInput): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+        const parsed = updateBatchSchema.safeParse(input);
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const { batchId, code, name, description, isActive } = parsed.data;
+        const [existing] = await db
+            .select({ id: batches.id, code: batches.code })
+            .from(batches)
+            .where(eq(batches.id, batchId))
+            .limit(1);
+
+        if (!existing) {
+            return { success: false, message: 'Batch tidak ditemukan.' };
+        }
+
+        if (code !== existing.code) {
+            const [dup] = await db
+                .select({ id: batches.id })
+                .from(batches)
+                .where(eq(batches.code, code))
+                .limit(1);
+            if (dup) {
+                return { success: false, message: `Kode batch ${code} sudah digunakan.` };
+            }
+        }
+
+        await db.transaction(async (tx) => {
+            await tx
+                .update(batches)
+                .set({
+                    code,
+                    name: name.trim(),
+                    description: description?.trim() || null,
+                    isActive,
+                })
+                .where(eq(batches.id, batchId));
+
+            if (code !== existing.code) {
+                await tx
+                    .update(users)
+                    .set({ batch: code, batchId })
+                    .where(eq(users.batch, existing.code));
+            }
+        });
+
+        revalidatePath('/admin/batches');
+        revalidatePath('/admin/users');
+        return { success: true, message: `Batch ${code} berhasil diperbarui.` };
+    } catch (err) {
+        console.error('updateBatchAction error:', err);
+        return {
+            success: false,
+            message: err instanceof Error ? err.message : 'Gagal memperbarui batch.',
+        };
+    }
+}
+
+export async function deleteBatchAction(batchId: string): Promise<ActionResponse> {
+    try {
+        await requireRoles(['ADMIN']);
+        const parsed = deleteBatchSchema.safeParse({ batchId });
+        if (!parsed.success) {
+            return { success: false, message: parsed.error.issues[0].message };
+        }
+
+        const [existing] = await db
+            .select({ id: batches.id, code: batches.code })
+            .from(batches)
+            .where(eq(batches.id, batchId))
+            .limit(1);
+
+        if (!existing) {
+            return { success: false, message: 'Batch tidak ditemukan.' };
+        }
+
+        const linkedUsers = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.batch, existing.code))
+            .limit(1);
+
+        if (linkedUsers.length > 0) {
+            return {
+                success: false,
+                message: 'Batch tidak dapat dihapus karena masih ada anggota yang terdaftar di batch ini.',
+            };
+        }
+
+        await db.delete(batches).where(eq(batches.id, batchId));
+
+        revalidatePath('/admin/batches');
+        revalidatePath('/admin/users');
+        return { success: true, message: `Batch ${existing.code} berhasil dihapus.` };
+    } catch (err) {
+        console.error('deleteBatchAction error:', err);
+        return {
+            success: false,
+            message: err instanceof Error ? err.message : 'Gagal menghapus batch.',
         };
     }
 }

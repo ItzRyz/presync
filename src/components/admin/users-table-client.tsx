@@ -34,6 +34,7 @@ export type AdminUserRow = {
 
 type RoleOption = { id: string; code: string; name: string; description: string | null };
 type DivisionOption = { id: string; name: string };
+type BatchOption = { id: string; code: string; name: string };
 
 const PAGE_SIZE = 10;
 
@@ -41,11 +42,13 @@ export function UsersTableClient({
     users,
     roles,
     divisions,
+    batches,
     currentUserId,
 }: {
     users: AdminUserRow[];
     roles: RoleOption[];
     divisions: DivisionOption[];
+    batches: BatchOption[];
     currentUserId: string;
 }) {
     const [search, setSearch] = useState('');
@@ -56,8 +59,11 @@ export function UsersTableClient({
     const [page, setPage] = useState(1);
 
     const batchOptions = useMemo(
-        () => Array.from(new Set(users.map((u) => u.batch))).sort(),
-        [users]
+        () =>
+            Array.from(
+                new Set([...batches.map((b) => b.code), ...users.map((u) => u.batch)])
+            ).sort(),
+        [batches, users]
     );
 
     const filtered = useMemo(() => {
@@ -214,7 +220,7 @@ export function UsersTableClient({
                     <div className="flex flex-wrap items-center gap-2">
                         <RoleManagerDialog roles={roles} />
                         <BulkImportUsersDialog />
-                        <CreateUserDialog divisions={divisions} roles={roles} />
+                        <CreateUserDialog divisions={divisions} roles={roles} batches={batches} />
                     </div>
                 </div>
             </Card>
@@ -293,6 +299,7 @@ export function UsersTableClient({
                                                         divisionId: u.divisionId,
                                                     }}
                                                     divisions={divisions}
+                                                    batches={batches}
                                                 />
                                                 <UserRoleDialog
                                                     userId={u.id}

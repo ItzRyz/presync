@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { divisions, roles, userRoles, users } from '@/lib/db/schema';
+import { batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResponse } from './auth.actions';
@@ -98,12 +98,19 @@ export async function createUserAdminAction(
                 barcodeId = `ISC${year2d}${prefix}${seq3d}`;
             }
 
+            const [matchedBatch] = await tx
+                .select({ id: batches.id })
+                .from(batches)
+                .where(eq(batches.code, parsed.data.batch))
+                .limit(1);
+
             await tx.insert(users).values({
                 id: newUserId,
                 email: parsed.data.email.toLowerCase(),
                 fullName: parsed.data.fullName,
                 barcodeId,
                 batch: parsed.data.batch,
+                batchId: matchedBatch?.id ?? null,
                 divisionId: parsed.data.divisionId ?? null,
                 isActive: true,
             });
@@ -177,12 +184,19 @@ export async function updateUserAdminAction(
             }
         }
 
+        const [matchedBatch] = await db
+            .select({ id: batches.id })
+            .from(batches)
+            .where(eq(batches.code, parsed.data.batch))
+            .limit(1);
+
         await db
             .update(users)
             .set({
                 fullName: parsed.data.fullName,
                 email: parsed.data.email.toLowerCase(),
                 batch: parsed.data.batch,
+                batchId: matchedBatch?.id ?? null,
                 barcodeId: parsed.data.barcodeId,
                 divisionId: parsed.data.divisionId ?? null,
             })
@@ -510,6 +524,12 @@ export async function bulkImportUsersAction(
 
         const allDivisions = await db.select().from(divisions);
         const allRoles = await db.select().from(roles);
+        const allBatches = await db.select().from(batches);
+
+        const batchCodeMap = new Map<string, string>();
+        for (const b of allBatches) {
+            batchCodeMap.set(b.code.toUpperCase(), b.id);
+        }
 
         const divisionCodeMap = new Map<string, { id: string; prefixCode: string }>();
         for (const div of allDivisions) {
@@ -582,18 +602,48 @@ export async function bulkImportUsersAction(
                 continue;
             }
 
-            // Normalisasi & validasi Batch (2 digit, default '01' jika kosong)
+            // Normalisasi & validasi Batch (angka 1-2 digit di-pad jadi 2 digit; mendukung 3.5, 03-ICC, dll)
             let batch = '01';
             if (batchRaw !== '') {
-                if (!/^\d{1,2}$/.test(batchRaw)) {
+                const upperBatch = batchRaw.toUpperCase();
+                if (/^\d{1,2}$/.test(upperBatch)) {
+                    batch = upperBatch.padStart(2, '0');
+                } else if (/^[A-Z0-9][A-Z0-9._-]{0,19}$/.test(upperBatch)) {
+                    batch = upperBatch;
+                } else {
                     errors.push({
                         row: rowNumber,
                         email,
-                        reason: 'Batch harus berupa 2 digit angka (contoh: 03)',
+                        reason: 'Format batch tidak valid (contoh: 03, 3.5, 03-ICC)',
                     });
                     continue;
                 }
-                batch = batchRaw.padStart(2, '0');
+            }
+
+            let resolvedBatchId = batchCodeMap.get(batch) ?? null;
+            if (!resolvedBatchId) {
+                const [createdBatch] = await db
+                    .insert(batches)
+                    .values({
+                        code: batch,
+                        name: `Batch ${batch}`,
+                    })
+                    .onConflictDoNothing()
+                    .returning({ id: batches.id });
+                if (createdBatch) {
+                    resolvedBatchId = createdBatch.id;
+                    batchCodeMap.set(batch, createdBatch.id);
+                } else {
+                    const [foundBatch] = await db
+                        .select({ id: batches.id })
+                        .from(batches)
+                        .where(eq(batches.code, batch))
+                        .limit(1);
+                    if (foundBatch) {
+                        resolvedBatchId = foundBatch.id;
+                        batchCodeMap.set(batch, foundBatch.id);
+                    }
+                }
             }
 
             // Validasi opsional ID ISC (jika diisi di Excel)
@@ -705,6 +755,7 @@ export async function bulkImportUsersAction(
                         fullName,
                         barcodeId,
                         batch,
+                        batchId: resolvedBatchId,
                         divisionId: divId,
                         isActive: true,
                     });

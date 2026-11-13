@@ -26,23 +26,31 @@ import {
 
 type DivisionOption = { id: string; name: string };
 type RoleOption = { id: string; code: string; name: string };
+type BatchOption = { id: string; code: string; name: string };
 
 export function CreateUserDialog({
     divisions,
     roles,
+    batches,
 }: {
     divisions: DivisionOption[];
     roles: RoleOption[];
+    batches: BatchOption[];
 }) {
     const [open, setOpen] = useState(false);
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [batch, setBatch] = useState('01');
+    const [batch, setBatch] = useState(batches[0]?.code ?? '01');
     const [barcodeId, setBarcodeId] = useState('');
     const [divisionId, setDivisionId] = useState<string>('');
     const [selectedRoleCodes, setSelectedRoleCodes] = useState<string[]>(['MEMBER']);
     const [isPending, startTransition] = useTransition();
+
+    const batchItems = batches.map((b) => ({
+        value: b.code,
+        label: b.code === b.name ? b.code : `${b.code} — ${b.name}`,
+    }));
 
     const divisionItems = [
         { value: '', label: 'Tanpa divisi' },
@@ -123,17 +131,23 @@ export function CreateUserDialog({
 
                     <div className="grid grid-cols-2 gap-3">
                         <div className="grid gap-1.5">
-                            <Label htmlFor="create-batch">Batch (2 Digit)</Label>
-                            <Input
-                                id="create-batch"
+                            <Label>Batch</Label>
+                            <Select
                                 value={batch}
-                                onChange={(e) => setBatch(e.target.value.replace(/\D/g, '').slice(0, 2))}
-                                required
-                                maxLength={2}
-                                pattern="\d{2}"
-                                placeholder="03"
-                                className="font-mono"
-                            />
+                                onValueChange={(val) => setBatch(val as string)}
+                                items={batchItems}
+                            >
+                                <SelectTrigger className="w-full font-mono">
+                                    <SelectValue placeholder="Pilih batch" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {batchItems.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="create-barcode">ID ISC (Opsional)</Label>

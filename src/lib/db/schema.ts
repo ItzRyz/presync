@@ -52,6 +52,15 @@ export const divisions = pgTable('divisions', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const batches = pgTable('batches', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  code: varchar('code', { length: 20 }).notNull().unique(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: text('description'),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 
 // =========================================================
 // 3. MODUL AUTENTIKASI & DYNAMIC RBAC (MULTI-ROLES)
@@ -66,7 +75,8 @@ export const users = pgTable(
     
     // Kode Alfanumerik tanpa simbol (Contoh: "ISC2601009") - Sangat optimal untuk Barcode Code 128B/128C & QR
     barcodeId: varchar('barcode_id', { length: 32 }).notNull().unique(),
-    batch: varchar('batch', { length: 2 }).default('01').notNull(),
+    batch: varchar('batch', { length: 20 }).default('01').notNull(),
+    batchId: uuid('batch_id').references(() => batches.id, { onDelete: 'set null' }),
     
     // Relasi ke divisi anggota
     divisionId: uuid('division_id').references(() => divisions.id, { onDelete: 'set null' }),

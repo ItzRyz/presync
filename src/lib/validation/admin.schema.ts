@@ -3,7 +3,12 @@ import { z } from 'zod';
 export const batchSchema = z
     .string()
     .trim()
-    .regex(/^\d{2}$/, { message: 'Batch harus berupa 2 digit angka (contoh: 03)' });
+    .toUpperCase()
+    .min(1, { message: 'Batch wajib diisi' })
+    .max(20, { message: 'Batch maksimal 20 karakter' })
+    .regex(/^[A-Z0-9][A-Z0-9._-]{0,19}$/, {
+        message: 'Batch hanya boleh huruf kapital, angka, titik (.), strip (-), atau underscore (_)',
+    });
 
 export const optionalBarcodeIdSchema = z
     .string()
@@ -106,6 +111,28 @@ export const updateDivisionSchema = z.object({
 export const deleteDivisionSchema = z.object({
     divisionId: z.string().uuid({ message: 'ID divisi tidak valid' }),
 });
+
+export const createBatchSchema = z.object({
+    code: batchSchema,
+    name: z.string().trim().min(2, { message: 'Nama batch minimal 2 karakter' }).max(100),
+    description: z.string().max(500).optional(),
+    isActive: z.boolean().default(true),
+});
+
+export const updateBatchSchema = z.object({
+    batchId: z.string().uuid({ message: 'ID batch tidak valid' }),
+    code: batchSchema,
+    name: z.string().trim().min(2, { message: 'Nama batch minimal 2 karakter' }).max(100),
+    description: z.string().max(500).optional(),
+    isActive: z.boolean(),
+});
+
+export const deleteBatchSchema = z.object({
+    batchId: z.string().uuid({ message: 'ID batch tidak valid' }),
+});
+
+export type CreateBatchInput = z.infer<typeof createBatchSchema>;
+export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
 
 export const updateAttendanceStatusAdminSchema = z.object({
     attendanceId: z.string().uuid({ message: 'ID presensi tidak valid' }),

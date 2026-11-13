@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { listAllRoles, listAllUsersWithRoles, listDivisions } from '@/lib/db/queries';
+import { listAllRoles, listAllUsersWithRoles, listBatches, listDivisions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { UsersTableClient } from '@/components/admin/users-table-client';
 
@@ -12,10 +12,11 @@ export default async function AdminUsersPage() {
     if (!user) redirect('/login');
     if (!hasAnyRole(user.roles, ['ADMIN'])) redirect('/dashboard');
 
-    const [allUsers, allRoles, divisions] = await Promise.all([
+    const [allUsers, allRoles, divisions, batches] = await Promise.all([
         listAllUsersWithRoles(),
         listAllRoles(),
         listDivisions(),
+        listBatches(),
     ]);
 
     return (
@@ -23,6 +24,7 @@ export default async function AdminUsersPage() {
             users={allUsers}
             roles={allRoles}
             divisions={divisions}
+            batches={batches}
             currentUserId={user.id}
         />
     );

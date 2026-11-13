@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
     Building2,
     KeyRound,
+    Layers,
     LayoutDashboard,
     PanelLeftClose,
     PanelLeftOpen,
@@ -39,6 +40,7 @@ const ADMIN_GROUPS: AdminNavGroup[] = [
             { href: '/admin/roles', label: 'Master Roles', icon: Shield },
             { href: '/admin/permissions', label: 'Hak Akses Menu', icon: KeyRound },
             { href: '/admin/divisions', label: 'Master Divisi', icon: Building2 },
+            { href: '/admin/batches', label: 'Master Batch', icon: Layers },
         ],
     },
     {

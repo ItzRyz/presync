@@ -40,7 +40,7 @@ export function BulkImportUsersDialog() {
                     'Nama Lengkap': 'Siti Nurhaliza',
                     'Email': 'siti.nur@example.com',
                     'Password': 'Password123!',
-                    'Batch': '03',
+                    'Batch': '3.5',
                     'Divisi': 'UI_UX',
                     'Role': 'MEMBER, CLASS_MANAGER',
                 },
@@ -49,7 +49,7 @@ export function BulkImportUsersDialog() {
                     'Nama Lengkap': 'Budi Wicaksono',
                     'Email': 'budi.wicak@example.com',
                     'Password': 'Password123!',
-                    'Batch': '04',
+                    'Batch': '03-ICC',
                     'Divisi': 'ML',
                     'Role': 'MEMBER',
                 },
@@ -107,7 +107,7 @@ export function BulkImportUsersDialog() {
                 <DialogHeader>
                     <DialogTitle>Import Pengguna Massal via Excel</DialogTitle>
                     <DialogDescription>
-                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password, Batch (2 digit), Divisi, dan Role.
+                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password, Batch (contoh: 03, 3.5, 03-ICC), Divisi, dan Role.
                     </DialogDescription>
                 </DialogHeader>
 

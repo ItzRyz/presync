@@ -109,11 +109,19 @@ export const DEFAULT_APP_MENUS: DefaultMenuDef[] = [
         defaultRoles: ['ADMIN'],
     },
     {
+        key: 'admin.batches',
+        label: 'Master Batch',
+        href: '/admin/batches',
+        groupKey: 'admin',
+        sortOrder: 44,
+        defaultRoles: ['ADMIN'],
+    },
+    {
         key: 'admin.operations',
         label: 'Kelas, Presensi & Kas',
         href: '/admin/operations',
         groupKey: 'admin',
-        sortOrder: 44,
+        sortOrder: 45,
         defaultRoles: ['ADMIN'],
     },
     {

@@ -26,13 +26,15 @@ export function GaugeMetric({
     const centerX = 80;
     const centerY = 74;
 
+    const round3 = (n: number) => Number(n.toFixed(3));
+
     const ticks = Array.from({ length: totalTicks }, (_, i) => {
         // angle in radians: from PI to 0
         const angle = Math.PI - (i / (totalTicks - 1)) * Math.PI;
-        const x1 = centerX + (radius - 8) * Math.cos(angle);
-        const y1 = centerY - (radius - 8) * Math.sin(angle);
-        const x2 = centerX + radius * Math.cos(angle);
-        const y2 = centerY - radius * Math.sin(angle);
+        const x1 = round3(centerX + (radius - 8) * Math.cos(angle));
+        const y1 = round3(centerY - (radius - 8) * Math.sin(angle));
+        const x2 = round3(centerX + radius * Math.cos(angle));
+        const y2 = round3(centerY - radius * Math.sin(angle));
         const isActive = i < activeTicks;
 
         return { x1, y1, x2, y2, isActive };

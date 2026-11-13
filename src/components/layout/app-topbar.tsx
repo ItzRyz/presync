@@ -16,6 +16,7 @@ import {
     ReceiptText,
     ScanLine,
     ShieldCheck,
+    UserCog,
     Wallet,
 } from 'lucide-react';
 import { logoutAction } from '@/lib/actions/auth.actions';
@@ -416,6 +417,10 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                 </DropdownMenuLabel>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem render={<Link href="/profile" />}>
+                                <UserCog className="size-4 mr-2 text-muted-foreground" />
+                                <span>Profil &amp; Keamanan</span>
+                            </DropdownMenuItem>
                             <DropdownMenuItem render={<Link href="/dashboard" />}>
                                 <IdCard className="size-4 mr-2 text-muted-foreground" />
                                 <span>Kartu Anggota</span>

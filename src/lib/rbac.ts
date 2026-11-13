@@ -22,6 +22,7 @@ export interface AuthUserWithRoles {
   email: string;
   fullName: string;
   barcodeId: string;
+  batch: string;
   division: {
     id: string;
     code: string;
@@ -45,6 +46,7 @@ export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles
       email: users.email,
       fullName: users.fullName,
       barcodeId: users.barcodeId,
+      batch: users.batch,
       isActive: users.isActive,
       divisionId: divisions.id,
       divisionCode: divisions.code,
@@ -69,6 +71,7 @@ export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles
     email: first.email,
     fullName: first.fullName,
     barcodeId: first.barcodeId,
+    batch: first.batch,
     division: first.divisionId
       ? {
           id: first.divisionId,

@@ -12,6 +12,7 @@ import {
     CheckCircle2,
     Clock,
     ReceiptText,
+    RotateCcw,
     Search,
     Sparkles,
     Users,
@@ -541,14 +542,14 @@ export function DuesWorkspaceClient({
                                             placeholder="Cari nama atau barcode anggota..."
                                             value={search}
                                             onChange={(e) => setSearch(e.target.value)}
-                                            className="pl-9"
+                                            className="h-9 pl-9 text-xs"
                                         />
                                     </div>
                                     <Select
                                         value={divisionFilter}
                                         onValueChange={(v) => setDivisionFilter(v ?? 'ALL')}
                                     >
-                                        <SelectTrigger className="w-full sm:w-44">
+                                        <SelectTrigger className="h-9 w-full text-xs sm:w-44">
                                             <SelectValue placeholder="Semua Divisi" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -560,6 +561,21 @@ export function DuesWorkspaceClient({
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                    {(search.trim() !== '' || divisionFilter !== 'ALL') && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                                            onClick={() => {
+                                                setSearch('');
+                                                setDivisionFilter('ALL');
+                                            }}
+                                        >
+                                            <RotateCcw className="size-3.5" />
+                                            Reset
+                                        </Button>
+                                    )}
                                 </div>
 
                                 <div className="flex flex-wrap items-center justify-between gap-2">

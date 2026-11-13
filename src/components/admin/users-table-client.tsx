@@ -1,7 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    RotateCcw,
+    Search,
+    ShieldCheck,
+    UserCheck,
+    Users,
+} from 'lucide-react';
 import type { RoleCode } from '@/lib/rbac';
 import { CreateUserDialog } from '@/components/admin/create-user-dialog';
 import { BulkImportUsersDialog } from '@/components/admin/bulk-import-users-dialog';
@@ -14,6 +22,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export type AdminUserRow = {
@@ -65,6 +80,53 @@ export function UsersTableClient({
             ).sort(),
         [batches, users]
     );
+
+    const divisionFilterItems = useMemo(
+        () => [
+            { value: 'ALL', label: 'Semua Divisi' },
+            { value: 'NONE', label: 'Tanpa Divisi' },
+            ...divisions.map((d) => ({ value: d.id, label: d.name })),
+        ],
+        [divisions]
+    );
+
+    const batchFilterItems = useMemo(
+        () => [
+            { value: 'ALL', label: 'Semua Batch' },
+            ...batchOptions.map((b) => ({ value: b, label: `Batch ${b}` })),
+        ],
+        [batchOptions]
+    );
+
+    const roleFilterItems = useMemo(
+        () => [
+            { value: 'ALL', label: 'Semua Role' },
+            ...roles.map((r) => ({ value: r.code, label: r.code })),
+        ],
+        [roles]
+    );
+
+    const statusFilterItems = [
+        { value: 'ALL', label: 'Semua Status' },
+        { value: 'ACTIVE', label: 'Aktif' },
+        { value: 'INACTIVE', label: 'Nonaktif' },
+    ];
+
+    const hasActiveFilters =
+        search.trim() !== '' ||
+        divisionFilter !== 'ALL' ||
+        batchFilter !== 'ALL' ||
+        roleFilter !== 'ALL' ||
+        statusFilter !== 'ALL';
+
+    function resetFilters() {
+        setSearch('');
+        setDivisionFilter('ALL');
+        setBatchFilter('ALL');
+        setRoleFilter('ALL');
+        setStatusFilter('ALL');
+        setPage(1);
+    }
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -150,71 +212,98 @@ export function UsersTableClient({
                             />
                         </div>
 
-                        <select
-                            aria-label="Filter divisi"
+                        <Select
                             value={divisionFilter}
-                            onChange={(e) => {
-                                setDivisionFilter(e.target.value);
+                            onValueChange={(val) => {
+                                setDivisionFilter((val as string) || 'ALL');
                                 setPage(1);
                             }}
-                            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                            items={divisionFilterItems}
                         >
-                            <option value="ALL">Semua Divisi</option>
-                            <option value="NONE">Tanpa Divisi</option>
-                            {divisions.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                    {d.name}
-                                </option>
-                            ))}
-                        </select>
+                            <SelectTrigger aria-label="Filter divisi" className="h-9 min-w-[140px] text-xs">
+                                <SelectValue placeholder="Semua Divisi" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {divisionFilterItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
 
-                        <select
-                            aria-label="Filter batch"
+                        <Select
                             value={batchFilter}
-                            onChange={(e) => {
-                                setBatchFilter(e.target.value);
+                            onValueChange={(val) => {
+                                setBatchFilter((val as string) || 'ALL');
                                 setPage(1);
                             }}
-                            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                            items={batchFilterItems}
                         >
-                            <option value="ALL">Semua Batch</option>
-                            {batchOptions.map((b) => (
-                                <option key={b} value={b}>
-                                    Batch {b}
-                                </option>
-                            ))}
-                        </select>
+                            <SelectTrigger aria-label="Filter batch" className="h-9 min-w-[130px] text-xs">
+                                <SelectValue placeholder="Semua Batch" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {batchFilterItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
 
-                        <select
-                            aria-label="Filter role"
+                        <Select
                             value={roleFilter}
-                            onChange={(e) => {
-                                setRoleFilter(e.target.value);
+                            onValueChange={(val) => {
+                                setRoleFilter((val as string) || 'ALL');
                                 setPage(1);
                             }}
-                            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                            items={roleFilterItems}
                         >
-                            <option value="ALL">Semua Role</option>
-                            {roles.map((r) => (
-                                <option key={r.id} value={r.code}>
-                                    {r.code}
-                                </option>
-                            ))}
-                        </select>
+                            <SelectTrigger aria-label="Filter role" className="h-9 min-w-[130px] text-xs">
+                                <SelectValue placeholder="Semua Role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roleFilterItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
 
-                        <select
-                            aria-label="Filter status"
+                        <Select
                             value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE');
+                            onValueChange={(val) => {
+                                setStatusFilter(((val as string) || 'ALL') as 'ALL' | 'ACTIVE' | 'INACTIVE');
                                 setPage(1);
                             }}
-                            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                            items={statusFilterItems}
                         >
-                            <option value="ALL">Semua Status</option>
-                            <option value="ACTIVE">Aktif</option>
-                            <option value="INACTIVE">Nonaktif</option>
-                        </select>
+                            <SelectTrigger aria-label="Filter status" className="h-9 min-w-[130px] text-xs">
+                                <SelectValue placeholder="Semua Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {statusFilterItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {hasActiveFilters && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-9 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                                onClick={resetFilters}
+                            >
+                                <RotateCcw className="size-3.5" />
+                                Reset Filter
+                            </Button>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">

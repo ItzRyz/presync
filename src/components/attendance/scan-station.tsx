@@ -19,8 +19,18 @@ type ScanLogEntry = { key: number; ok: boolean; message: string; format: Scanned
 
 const MAX_LOG_ENTRIES = 10;
 
-export function ScanStation({ sessions }: { sessions: OpenSessionOption[] }) {
-    const [sessionId, setSessionId] = useState<string | null>(sessions[0]?.id ?? null);
+export function ScanStation({
+    sessions,
+    initialSessionId,
+}: {
+    sessions: OpenSessionOption[];
+    initialSessionId?: string;
+}) {
+    const validInitialId =
+        initialSessionId && sessions.some((s) => s.id === initialSessionId)
+            ? initialSessionId
+            : sessions[0]?.id ?? null;
+    const [sessionId, setSessionId] = useState<string | null>(validInitialId);
     const [manualCode, setManualCode] = useState('');
     const [isSubmittingCode, setIsSubmittingCode] = useState(false);
     const [log, setLog] = useState<ScanLogEntry[]>([]);

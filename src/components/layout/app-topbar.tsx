@@ -63,8 +63,7 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
     const canManageFinance = hasRole(user.roles, ['ADMIN', 'TREASURER']);
 
     const isDashboardActive = pathname === '/dashboard';
-    const isClassesActive = pathname.startsWith('/classes');
-    const isAttendanceActive = pathname.startsWith('/attendance');
+    const isClassesActive = pathname.startsWith('/classes') || pathname.startsWith('/attendance');
     const isFinanceActive = pathname.startsWith('/finance');
     const isAdminActive = pathname.startsWith('/admin');
 
@@ -136,6 +135,9 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                     <IdCard className="size-4" />
                                     Dashboard
                                 </Link>
+                                <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
+                                    Kelas &amp; Presensi
+                                </div>
                                 <Link
                                     href="/classes"
                                     onClick={() => setMobileOpen(false)}
@@ -147,29 +149,25 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                     )}
                                 >
                                     <CalendarDays className="size-4" />
-                                    Kelas & Sesi
+                                    Jadwal Kelas
                                 </Link>
-
-                                <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
-                                    Presensi
-                                </div>
                                 {canScan && (
                                     <Link
-                                        href="/attendance/scan"
+                                        href="/classes/scan"
                                         onClick={() => setMobileOpen(false)}
                                         className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                     >
                                         <ScanLine className="size-4" />
-                                        Scan Absensi
+                                        Stasiun Scanner
                                     </Link>
                                 )}
                                 <Link
-                                    href="/attendance/history"
+                                    href="/classes/history"
                                     onClick={() => setMobileOpen(false)}
                                     className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                 >
                                     <History className="size-4" />
-                                    Riwayat Absensi
+                                    Riwayat Presensi
                                 </Link>
 
                                 <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
@@ -272,7 +270,7 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                         Dashboard
                     </Link>
 
-                    {/* Classes Tab */}
+                    {/* Classes & Attendance Unified Tab */}
                     <Link
                         href="/classes"
                         className={cn(
@@ -282,40 +280,8 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                 : 'text-muted-foreground hover:text-foreground'
                         )}
                     >
-                        Kelas & Sesi
+                        Kelas &amp; Presensi
                     </Link>
-
-                    {/* Attendance Dropdown */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            render={
-                                <button
-                                    type="button"
-                                    className={cn(
-                                        'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                                        isAttendanceActive
-                                            ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    )}
-                                >
-                                    <span>Presensi</span>
-                                    <ChevronDown className="size-3 opacity-60" />
-                                </button>
-                            }
-                        />
-                        <DropdownMenuContent align="center" className="w-48 rounded-xl p-1.5">
-                            {canScan && (
-                                <DropdownMenuItem render={<Link href="/attendance/scan" />}>
-                                    <ScanLine className="size-4 mr-2 text-primary" />
-                                    <span>Stasiun Scanner</span>
-                                </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem render={<Link href="/attendance/history" />}>
-                                <History className="size-4 mr-2 text-muted-foreground" />
-                                <span>Riwayat Absensi</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
 
                     {/* Finance Dropdown */}
                     <DropdownMenu>

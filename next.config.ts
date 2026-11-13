@@ -8,6 +8,20 @@ const nextConfig: NextConfig = {
   devIndicators: {
     position: "bottom-right",
   },
+  async redirects() {
+    return [
+      {
+        source: "/attendance/scan",
+        destination: "/classes/scan",
+        permanent: false,
+      },
+      {
+        source: "/attendance/history",
+        destination: "/classes/history",
+        permanent: false,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

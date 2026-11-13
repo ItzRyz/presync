@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CalendarDays, CheckCircle2, Layers } from 'lucide-react';
-import { listClassesWithDivision, listDivisions } from '@/lib/db/queries';
+import { connection } from 'next/server';
+import { CalendarDays, CheckCircle2, Layers, Radio, ScanLine } from 'lucide-react';
+import { listClassesWithDivision, listDivisions, listOpenSessions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
 import { CreateClassDialog } from '@/components/classes/create-class-dialog';
 import { EditClassDialog } from '@/components/classes/edit-class-dialog';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -16,13 +18,15 @@ export const instant = false;
 const formatTime = (value: string) => value.slice(0, 5);
 
 export default async function ClassesPage() {
+    await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
 
     const canManage = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
-    const [classList, divisionList] = await Promise.all([
+    const [classList, divisionList, openSessions] = await Promise.all([
         listClassesWithDivision(),
         canManage ? listDivisions() : Promise.resolve([]),
+        listOpenSessions(),
     ]);
 
     const divisionOptions = divisionList.map((d) => ({ id: d.id, name: d.name }));
@@ -83,6 +87,67 @@ export default async function ClassesPage() {
                     </div>
                 </Card>
             </div>
+
+            {openSessions.length > 0 && (
+                <Card className="glass-card border-primary/30 p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                            <h2 className="font-heading text-sm font-semibold text-foreground flex items-center gap-1.5">
+                                <Radio className="size-4 text-primary" />
+                                Sesi Sedang Dibuka ({openSessions.length})
+                            </h2>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                            Klik detail kelas atau langsung buka stasiun scanner presensi
+                        </span>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                        {openSessions.map((sess) => (
+                            <div
+                                key={sess.id}
+                                className="flex flex-col gap-3 rounded-xl border border-border/60 bg-background/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            href={`/classes/${sess.class.id}`}
+                                            className="truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                                        >
+                                            {sess.class.name}
+                                        </Link>
+                                        <Badge variant="secondary" className="text-[10px]">
+                                            {sess.class.division.name}
+                                        </Badge>
+                                    </div>
+                                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                        {sess.topic} &bull; <span className="font-mono">{sess.sessionDate}</span>
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <Button
+                                        render={<Link href={`/classes/${sess.class.id}`} />}
+                                        variant="outline"
+                                        size="xs"
+                                    >
+                                        Detail Sesi
+                                    </Button>
+                                    {canManage && (
+                                        <Button
+                                            render={<Link href={`/classes/scan?sessionId=${sess.id}`} />}
+                                            size="xs"
+                                            className="gap-1.5"
+                                        >
+                                            <ScanLine className="size-3.5" />
+                                            Scan Absensi
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            )}
 
             {classList.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/60 p-12 text-center shadow-2xs">

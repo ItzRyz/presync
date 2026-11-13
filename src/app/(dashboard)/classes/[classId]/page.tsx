@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeft, CalendarDays } from 'lucide-react';
+import { connection } from 'next/server';
+import { ArrowLeft, CalendarDays, ScanLine } from 'lucide-react';
 import { z } from 'zod';
 import { findClassWithSessions, listActiveMembers } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
@@ -11,11 +12,13 @@ import { SessionToggleButton } from '@/components/classes/session-toggle-button'
 
 export const instant = false;
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const formatTime = (value: string) => value.slice(0, 5);
 
 export default async function ClassDetailPage({ params }: { params: Promise<{ classId: string }> }) {
+    await connection();
     const { classId } = await params;
     // Cegah error Postgres "invalid input syntax for type uuid" dari URL sembarang.
     if (!z.uuid().safeParse(classId).success) notFound();
@@ -125,10 +128,23 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                     </TableCell>
                                     {canManage && (
                                         <TableCell className="text-right">
-                                            <SessionToggleButton
-                                                sessionId={s.id}
-                                                isOpen={s.isOpen}
-                                            />
+                                            <div className="inline-flex items-center gap-1.5">
+                                                {s.isOpen && (
+                                                    <Button
+                                                        render={<Link href={`/classes/scan?sessionId=${s.id}`} />}
+                                                        variant="outline"
+                                                        size="xs"
+                                                        className="gap-1"
+                                                    >
+                                                        <ScanLine className="size-3" />
+                                                        Scan
+                                                    </Button>
+                                                )}
+                                                <SessionToggleButton
+                                                    sessionId={s.id}
+                                                    isOpen={s.isOpen}
+                                                />
+                                            </div>
                                         </TableCell>
                                     )}
                                 </TableRow>

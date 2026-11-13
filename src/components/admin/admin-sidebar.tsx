@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
     Building2,
+    History,
     KeyRound,
     Layers,
     LayoutDashboard,
@@ -45,7 +46,10 @@ const ADMIN_GROUPS: AdminNavGroup[] = [
     },
     {
         title: 'Operasional',
-        items: [{ href: '/admin/operations', label: 'Kelas, Presensi & Kas', icon: Settings2 }],
+        items: [
+            { href: '/admin/operations', label: 'Kelas, Presensi & Kas', icon: Settings2 },
+            { href: '/admin/audit-logs', label: 'Audit Log', icon: History },
+        ],
     },
 ];
 

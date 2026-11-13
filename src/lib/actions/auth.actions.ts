@@ -8,6 +8,7 @@ import { divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { seedInitialData } from '@/lib/db/seed';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordAuditLog } from '@/lib/audit';
 import {
     loginSchema,
     registerSchema,
@@ -103,7 +104,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResponse> {
     }
 
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
     });
@@ -111,6 +112,19 @@ export async function loginAction(input: LoginInput): Promise<ActionResponse> {
     if (error) {
         return { success: false, message: 'Email atau password salah.' };
     }
+
+    await recordAuditLog({
+        actor: {
+            id: authData.user?.id,
+            name: (authData.user?.user_metadata?.full_name as string | undefined) ?? parsed.data.email,
+            email: parsed.data.email,
+        },
+        module: 'AUTH',
+        action: 'LOGIN',
+        entityType: 'user',
+        entityId: authData.user?.id,
+        summary: `Login berhasil (${parsed.data.email})`,
+    });
 
     revalidatePath('/', 'layout');
     redirect('/dashboard');
@@ -156,6 +170,24 @@ export async function registerAction(input: RegisterInput): Promise<ActionRespon
         return { success: false, message: signInError.message };
     }
 
+    await recordAuditLog({
+        actor: {
+            id: createdData.user?.id,
+            name: parsed.data.fullName,
+            email: parsed.data.email,
+        },
+        module: 'AUTH',
+        action: 'REGISTER',
+        entityType: 'user',
+        entityId: createdData.user?.id,
+        summary: `Registrasi akun baru (${parsed.data.email})`,
+        afterData: {
+            email: parsed.data.email,
+            fullName: parsed.data.fullName,
+            divisionCode: parsed.data.divisionCode,
+        },
+    });
+
     revalidatePath('/', 'layout');
     redirect('/dashboard');
 }
@@ -199,6 +231,19 @@ export async function resetPasswordDirectAction(
     if (error) {
         return { success: false, message: 'Gagal memperbarui password: ' + error.message };
     }
+
+    await recordAuditLog({
+        actor: {
+            id: existingUser.id,
+            name: existingUser.fullName,
+            email: existingUser.email,
+        },
+        module: 'AUTH',
+        action: 'RESET_PASSWORD',
+        entityType: 'user',
+        entityId: existingUser.id,
+        summary: `Reset password langsung untuk ${existingUser.email} (${existingUser.barcodeId})`,
+    });
 
     return { success: true, message: 'Password berhasil diperbarui. Silakan login.' };
 }

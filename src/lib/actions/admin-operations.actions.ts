@@ -13,6 +13,7 @@ import {
     users,
 } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 import {
     createBatchSchema,
     createDivisionSchema,
@@ -43,7 +44,7 @@ type ActionResponse = {
 
 export async function createDivisionAction(input: CreateDivisionInput): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = createDivisionSchema.safeParse(input);
         if (!parsed.success) {
@@ -67,11 +68,21 @@ export async function createDivisionAction(input: CreateDivisionInput): Promise<
             };
         }
 
-        await db.insert(divisions).values({
+        const [created] = await db.insert(divisions).values({
             code,
             prefixCode,
             name,
             description: description || null,
+        }).returning({ id: divisions.id });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'DIVISIONS',
+            action: 'CREATE',
+            entityType: 'division',
+            entityId: created?.id ?? code,
+            summary: `Menambahkan divisi "${name}" (${code})`,
+            afterData: { code, prefixCode, name, description: description || null },
         });
 
         revalidatePath('/admin/divisions');
@@ -90,7 +101,7 @@ export async function createDivisionAction(input: CreateDivisionInput): Promise<
 
 export async function updateDivisionAction(input: UpdateDivisionInput): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = updateDivisionSchema.safeParse(input);
         if (!parsed.success) {
@@ -123,6 +134,16 @@ export async function updateDivisionAction(input: UpdateDivisionInput): Promise<
             })
             .where(eq(divisions.id, divisionId));
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'DIVISIONS',
+            action: 'UPDATE',
+            entityType: 'division',
+            entityId: divisionId,
+            summary: `Memperbarui divisi "${name}"`,
+            afterData: { prefixCode, name, description: description || null },
+        });
+
         revalidatePath('/admin/divisions');
         revalidatePath('/admin/users');
         revalidatePath('/admin');
@@ -139,7 +160,7 @@ export async function updateDivisionAction(input: UpdateDivisionInput): Promise<
 
 export async function deleteDivisionAction(divisionId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteDivisionSchema.safeParse({ divisionId });
         if (!parsed.success) {
@@ -167,6 +188,15 @@ export async function deleteDivisionAction(divisionId: string): Promise<ActionRe
 
         await db.delete(divisions).where(eq(divisions.id, divisionId));
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'DIVISIONS',
+            action: 'DELETE',
+            entityType: 'division',
+            entityId: divisionId,
+            summary: `Menghapus divisi (${divisionId})`,
+        });
+
         revalidatePath('/admin/divisions');
         revalidatePath('/admin/users');
         revalidatePath('/admin');
@@ -186,7 +216,7 @@ export async function deleteDivisionAction(divisionId: string): Promise<ActionRe
 
 export async function createBatchAction(input: CreateBatchInput): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
         const parsed = createBatchSchema.safeParse(input);
         if (!parsed.success) {
             return { success: false, message: parsed.error.issues[0].message };
@@ -203,11 +233,21 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
             return { success: false, message: `Kode batch ${code} sudah terdaftar.` };
         }
 
-        await db.insert(batches).values({
+        const [created] = await db.insert(batches).values({
             code,
             name: name.trim(),
             description: description?.trim() || null,
             isActive,
+        }).returning({ id: batches.id });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'BATCHES',
+            action: 'CREATE',
+            entityType: 'batch',
+            entityId: created?.id ?? code,
+            summary: `Menambahkan batch ${code} (${name.trim()})`,
+            afterData: { code, name: name.trim(), description: description?.trim() || null, isActive },
         });
 
         revalidatePath('/admin/batches');
@@ -224,7 +264,7 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
 
 export async function updateBatchAction(input: UpdateBatchInput): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
         const parsed = updateBatchSchema.safeParse(input);
         if (!parsed.success) {
             return { success: false, message: parsed.error.issues[0].message };
@@ -271,6 +311,17 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
             }
         });
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'BATCHES',
+            action: 'UPDATE',
+            entityType: 'batch',
+            entityId: batchId,
+            summary: `Memperbarui batch ${code} (${name.trim()})`,
+            beforeData: { code: existing.code },
+            afterData: { code, name: name.trim(), description: description?.trim() || null, isActive },
+        });
+
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
         return { success: true, message: `Batch ${code} berhasil diperbarui.` };
@@ -285,7 +336,7 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
 
 export async function deleteBatchAction(batchId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
         const parsed = deleteBatchSchema.safeParse({ batchId });
         if (!parsed.success) {
             return { success: false, message: parsed.error.issues[0].message };
@@ -316,6 +367,16 @@ export async function deleteBatchAction(batchId: string): Promise<ActionResponse
 
         await db.delete(batches).where(eq(batches.id, batchId));
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'BATCHES',
+            action: 'DELETE',
+            entityType: 'batch',
+            entityId: batchId,
+            summary: `Menghapus batch ${existing.code}`,
+            beforeData: { code: existing.code },
+        });
+
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
         return { success: true, message: `Batch ${existing.code} berhasil dihapus.` };
@@ -334,7 +395,7 @@ export async function deleteBatchAction(batchId: string): Promise<ActionResponse
 
 export async function deleteClassAdminAction(classId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteClassAdminSchema.safeParse({ classId });
         if (!parsed.success) {
@@ -342,6 +403,15 @@ export async function deleteClassAdminAction(classId: string): Promise<ActionRes
         }
 
         await db.delete(classes).where(eq(classes.id, classId));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'CLASSES',
+            action: 'DELETE',
+            entityType: 'class',
+            entityId: classId,
+            summary: `Admin menghapus kelas (${classId})`,
+        });
 
         revalidatePath('/admin/operations');
         revalidatePath('/admin');
@@ -359,7 +429,7 @@ export async function deleteClassAdminAction(classId: string): Promise<ActionRes
 
 export async function deleteSessionAdminAction(sessionId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteSessionAdminSchema.safeParse({ sessionId });
         if (!parsed.success) {
@@ -367,6 +437,15 @@ export async function deleteSessionAdminAction(sessionId: string): Promise<Actio
         }
 
         await db.delete(classSessions).where(eq(classSessions.id, sessionId));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'CLASSES',
+            action: 'DELETE',
+            entityType: 'class_session',
+            entityId: sessionId,
+            summary: `Admin menghapus sesi pertemuan (${sessionId})`,
+        });
 
         revalidatePath('/admin/operations');
         revalidatePath('/admin');
@@ -390,7 +469,7 @@ export async function updateAttendanceStatusAdminAction(
     input: UpdateAttendanceStatusAdminInput
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = updateAttendanceStatusAdminSchema.safeParse(input);
         if (!parsed.success) {
@@ -401,6 +480,16 @@ export async function updateAttendanceStatusAdminAction(
             .update(attendances)
             .set({ status: parsed.data.status })
             .where(eq(attendances.id, parsed.data.attendanceId));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'ATTENDANCE',
+            action: 'UPDATE',
+            entityType: 'attendance',
+            entityId: parsed.data.attendanceId,
+            summary: `Admin mengoreksi status presensi menjadi ${parsed.data.status}`,
+            afterData: { status: parsed.data.status },
+        });
 
         revalidatePath('/admin/operations');
         revalidatePath('/attendance/history');
@@ -417,7 +506,7 @@ export async function updateAttendanceStatusAdminAction(
 
 export async function deleteAttendanceAdminAction(attendanceId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteAttendanceAdminSchema.safeParse({ attendanceId });
         if (!parsed.success) {
@@ -425,6 +514,15 @@ export async function deleteAttendanceAdminAction(attendanceId: string): Promise
         }
 
         await db.delete(attendances).where(eq(attendances.id, attendanceId));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'ATTENDANCE',
+            action: 'DELETE',
+            entityType: 'attendance',
+            entityId: attendanceId,
+            summary: `Admin menghapus catatan presensi (${attendanceId})`,
+        });
 
         revalidatePath('/admin/operations');
         revalidatePath('/attendance/history');
@@ -447,7 +545,7 @@ export async function deleteCashTransactionAdminAction(
     transactionId: string
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteCashTransactionAdminSchema.safeParse({ transactionId });
         if (!parsed.success) {
@@ -478,6 +576,15 @@ export async function deleteCashTransactionAdminAction(
                     .set({ balanceBefore: before, balanceAfter: after })
                     .where(eq(cashTransactions.id, item.id));
             }
+        });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'FINANCE',
+            action: 'DELETE',
+            entityType: 'cash_transaction',
+            entityId: transactionId,
+            summary: `Admin menghapus transaksi kas (${transactionId}) & merekalkulasi buku besar`,
         });
 
         revalidatePath('/admin/operations');

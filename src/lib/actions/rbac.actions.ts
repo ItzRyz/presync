@@ -5,13 +5,14 @@ import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { roles, userRoles } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 
 export async function updateUserRolesAction(
     targetUserId: string,
     newRoleCodes: RoleCode[]
 ): Promise<{ success: boolean; message: string }> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         if (newRoleCodes.length === 0) {
             return { success: false, message: 'User wajib memiliki minimal 1 role.' };
@@ -31,6 +32,16 @@ export async function updateUserRolesAction(
             }));
 
             await tx.insert(userRoles).values(roleMappings);
+        });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'RBAC',
+            action: 'ASSIGN',
+            entityType: 'user_roles',
+            entityId: targetUserId,
+            summary: `Memperbarui role pengguna menjadi [${newRoleCodes.join(', ')}]`,
+            afterData: { roles: newRoleCodes },
         });
 
         revalidatePath('/admin/users');

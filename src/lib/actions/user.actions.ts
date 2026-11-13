@@ -7,6 +7,7 @@ import { db } from '@/lib/db';
 import { batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { recordAuditLog } from '@/lib/audit';
 import type { ActionResponse } from './auth.actions';
 import {
     createUserAdminSchema,
@@ -23,7 +24,7 @@ export async function createUserAdminAction(
     input: CreateUserAdminInput
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = createUserAdminSchema.safeParse(input);
         if (!parsed.success) {
@@ -129,6 +130,21 @@ export async function createUserAdminAction(
             }
         });
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'USERS',
+            action: 'CREATE',
+            entityType: 'user',
+            entityId: parsed.data.email.toLowerCase(),
+            summary: `Membuat pengguna baru ${parsed.data.fullName} (${parsed.data.email})`,
+            afterData: {
+                fullName: parsed.data.fullName,
+                email: parsed.data.email.toLowerCase(),
+                batch: parsed.data.batch,
+                roleCodes: parsed.data.roleCodes,
+            },
+        });
+
         revalidatePath('/admin/users');
         return { success: true, message: `Pengguna ${parsed.data.fullName} berhasil dibuat.` };
     } catch (error) {
@@ -144,7 +160,7 @@ export async function updateUserAdminAction(
     input: UpdateUserAdminInput
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = updateUserAdminSchema.safeParse(input);
         if (!parsed.success) {
@@ -202,6 +218,22 @@ export async function updateUserAdminAction(
             })
             .where(eq(users.id, parsed.data.userId));
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'USERS',
+            action: 'UPDATE',
+            entityType: 'user',
+            entityId: parsed.data.userId,
+            summary: `Memperbarui data pengguna ${parsed.data.fullName} (${parsed.data.email})`,
+            afterData: {
+                fullName: parsed.data.fullName,
+                email: parsed.data.email.toLowerCase(),
+                batch: parsed.data.batch,
+                barcodeId: parsed.data.barcodeId,
+                divisionId: parsed.data.divisionId ?? null,
+            },
+        });
+
         revalidatePath('/admin/users');
         return { success: true, message: 'Profil pengguna berhasil diperbarui.' };
     } catch (error) {
@@ -252,6 +284,16 @@ export async function deleteUserAdminAction(
             // Lanjutkan jika auth sudah terhapus
         }
 
+        await recordAuditLog({
+            actor: { id: admin.id, name: admin.fullName, email: admin.email },
+            module: 'USERS',
+            action: 'DELETE',
+            entityType: 'user',
+            entityId: parsed.data.userId,
+            summary: `Menghapus pengguna ${existing.fullName}`,
+            beforeData: { fullName: existing.fullName },
+        });
+
         revalidatePath('/admin/users');
         return { success: true, message: `Pengguna ${existing.fullName} berhasil dihapus.` };
     } catch (error) {
@@ -291,6 +333,19 @@ export async function toggleUserActiveStatusAction(
             return { success: false, message: 'Pengguna tidak ditemukan.' };
         }
 
+        await recordAuditLog({
+            actor: { id: admin.id, name: admin.fullName, email: admin.email },
+            module: 'USERS',
+            action: 'UPDATE',
+            entityType: 'user',
+            entityId: targetUserId,
+            summary: updated.isActive
+                ? `Mengaktifkan akun ${updated.fullName}`
+                : `Menonaktifkan akun ${updated.fullName}`,
+            beforeData: { isActive: !updated.isActive },
+            afterData: { isActive: updated.isActive },
+        });
+
         revalidatePath('/admin/users');
         return {
             success: true,
@@ -312,7 +367,7 @@ export async function adminResetUserPasswordAction(
     newPassword: string
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         if (!targetUserId || !newPassword || newPassword.length < 6) {
             return { success: false, message: 'Password baru minimal 6 karakter.' };
@@ -340,6 +395,15 @@ export async function adminResetUserPasswordAction(
             };
         }
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'AUTH',
+            action: 'RESET_PASSWORD',
+            entityType: 'user',
+            entityId: existingUser.id,
+            summary: `Admin mereset password ${existingUser.fullName}`,
+        });
+
         return {
             success: true,
             message: `Password ${existingUser.fullName} berhasil direset.`,
@@ -361,7 +425,7 @@ export async function createRoleAction(
     input: { code: string; name: string; description?: string }
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = createRoleSchema.safeParse(input);
         if (!parsed.success) {
@@ -384,6 +448,20 @@ export async function createRoleAction(
             description: parsed.data.description ?? null,
         });
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'RBAC',
+            action: 'CREATE',
+            entityType: 'role',
+            entityId: parsed.data.code.toUpperCase(),
+            summary: `Membuat role baru "${parsed.data.name}" (${parsed.data.code.toUpperCase()})`,
+            afterData: {
+                code: parsed.data.code.toUpperCase(),
+                name: parsed.data.name,
+                description: parsed.data.description ?? null,
+            },
+        });
+
         revalidatePath('/admin/users');
         revalidatePath('/admin/roles');
         return { success: true, message: `Role "${parsed.data.name}" berhasil dibuat.` };
@@ -400,7 +478,7 @@ export async function updateRoleAction(
     input: { roleId: string; name: string; description?: string }
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = updateRoleSchema.safeParse(input);
         if (!parsed.success) {
@@ -420,6 +498,16 @@ export async function updateRoleAction(
             return { success: false, message: 'Role tidak ditemukan.' };
         }
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'RBAC',
+            action: 'UPDATE',
+            entityType: 'role',
+            entityId: parsed.data.roleId,
+            summary: `Memperbarui role "${updated.name}"`,
+            afterData: { name: parsed.data.name, description: parsed.data.description ?? null },
+        });
+
         revalidatePath('/admin/users');
         revalidatePath('/admin/roles');
         return { success: true, message: `Role "${updated.name}" berhasil diperbarui.` };
@@ -436,7 +524,7 @@ export async function deleteRoleAction(
     roleId: string
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = deleteRoleSchema.safeParse({ roleId });
         if (!parsed.success) {
@@ -476,6 +564,16 @@ export async function deleteRoleAction(
 
         await db.delete(roles).where(eq(roles.id, parsed.data.roleId));
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'RBAC',
+            action: 'DELETE',
+            entityType: 'role',
+            entityId: parsed.data.roleId,
+            summary: `Menghapus role "${existing.name}" (${existing.code})`,
+            beforeData: { code: existing.code, name: existing.name },
+        });
+
         revalidatePath('/admin/users');
         revalidatePath('/admin/roles');
         return { success: true, message: `Role "${existing.name}" berhasil dihapus.` };
@@ -499,7 +597,7 @@ export async function bulkImportUsersAction(
     formData: FormData
 ): Promise<ActionResponse & { data?: BulkImportResult }> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const file = formData.get('file') as File | null;
         if (!file || file.size === 0) {
@@ -802,6 +900,19 @@ export async function bulkImportUsersAction(
                 data: summary,
             };
         }
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'USERS',
+            action: 'IMPORT',
+            entityType: 'user_bulk_import',
+            summary: `Impor massal pengguna: ${successCount}/${rawRows.length} berhasil (${errors.length} gagal)`,
+            afterData: {
+                total: rawRows.length,
+                successCount,
+                failedCount: errors.length,
+            },
+        });
 
         return {
             success: true,

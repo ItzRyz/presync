@@ -125,6 +125,14 @@ export const DEFAULT_APP_MENUS: DefaultMenuDef[] = [
         defaultRoles: ['ADMIN'],
     },
     {
+        key: 'admin.audit',
+        label: 'Audit Log',
+        href: '/admin/audit-logs',
+        groupKey: 'admin',
+        sortOrder: 46,
+        defaultRoles: ['ADMIN'],
+    },
+    {
         key: 'admin.permissions',
         label: 'Hak Akses Menu',
         href: '/admin/permissions',
@@ -140,12 +148,14 @@ export async function ensureDefaultMenusSeeded(): Promise<void> {
         .from(appMenus)
         .orderBy(asc(appMenus.sortOrder));
 
-    if (existingMenus.length > 0) return;
+    const existingKeys = new Set(existingMenus.map((m) => m.key));
+    const missingDefs = DEFAULT_APP_MENUS.filter((def) => !existingKeys.has(def.key));
+    if (missingDefs.length === 0) return;
 
     const allRoles = await db.select({ id: roles.id, code: roles.code }).from(roles);
     const roleByCode = new Map(allRoles.map((r) => [r.code, r.id]));
 
-    for (const def of DEFAULT_APP_MENUS) {
+    for (const def of missingDefs) {
         const [inserted] = await db
             .insert(appMenus)
             .values({

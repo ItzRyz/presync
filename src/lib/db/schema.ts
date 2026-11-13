@@ -10,6 +10,7 @@ import {
   time,
   timestamp,
   pgEnum,
+  jsonb,
   primaryKey,
   uniqueIndex,
   index,
@@ -317,5 +318,34 @@ export const userMenuPermissions = pgTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.menuId] }),
     index('idx_user_menu_permissions_user').on(table.userId),
+  ]
+);
+
+// =========================================================
+// 7. AUDIT LOG TRANSPARANSI SISTEM
+// =========================================================
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorName: varchar('actor_name', { length: 255 }),
+    actorEmail: varchar('actor_email', { length: 255 }),
+    module: varchar('module', { length: 50 }).notNull(),
+    action: varchar('action', { length: 50 }).notNull(),
+    entityType: varchar('entity_type', { length: 80 }).notNull(),
+    entityId: varchar('entity_id', { length: 120 }),
+    summary: text('summary').notNull(),
+    beforeData: jsonb('before_data').$type<Record<string, unknown> | null>(),
+    afterData: jsonb('after_data').$type<Record<string, unknown> | null>(),
+    metadata: jsonb('metadata').$type<Record<string, unknown> | null>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_audit_logs_created_at').on(table.createdAt),
+    index('idx_audit_logs_module').on(table.module),
+    index('idx_audit_logs_action').on(table.action),
+    index('idx_audit_logs_actor_id').on(table.actorId),
   ]
 );

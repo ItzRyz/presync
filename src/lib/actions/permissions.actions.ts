@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { appMenus, roleMenuPermissions, userMenuPermissions } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 
 type ActionResponse = {
     success: boolean;
@@ -53,7 +54,7 @@ export async function toggleRoleMenuPermissionAction(input: {
     canAccess: boolean;
 }): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         if (!z.string().uuid().safeParse(input.roleId).success || !z.string().uuid().safeParse(input.menuId).success) {
             return { success: false, message: 'Parameter role atau menu tidak valid.' };
@@ -70,6 +71,16 @@ export async function toggleRoleMenuPermissionAction(input: {
                 target: [roleMenuPermissions.roleId, roleMenuPermissions.menuId],
                 set: { canAccess: input.canAccess },
             });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'PERMISSIONS',
+            action: input.canAccess ? 'ASSIGN' : 'REVOKE',
+            entityType: 'role_menu_permission',
+            entityId: `${input.roleId}:${input.menuId}`,
+            summary: input.canAccess ? 'Mengaktifkan akses menu untuk role' : 'Mencabut akses menu untuk role',
+            afterData: { roleId: input.roleId, menuId: input.menuId, canAccess: input.canAccess },
+        });
 
         revalidateAllMenuPaths();
         return {
@@ -91,7 +102,7 @@ export async function setUserMenuOverrideAction(input: {
     effect: 'INHERIT' | 'ALLOW' | 'DENY';
 }): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         if (!z.string().uuid().safeParse(input.userId).success || !z.string().uuid().safeParse(input.menuId).success) {
             return { success: false, message: 'Parameter user atau menu tidak valid.' };
@@ -120,6 +131,16 @@ export async function setUserMenuOverrideAction(input: {
                 });
         }
 
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'PERMISSIONS',
+            action: 'UPDATE',
+            entityType: 'user_menu_permission',
+            entityId: `${input.userId}:${input.menuId}`,
+            summary: `Mengatur override akses menu user menjadi ${input.effect}`,
+            afterData: { userId: input.userId, menuId: input.menuId, effect: input.effect },
+        });
+
         revalidateAllMenuPaths();
         return {
             success: true,
@@ -139,7 +160,7 @@ export async function setUserMenuOverrideAction(input: {
 
 export async function createAppMenuAction(input: z.infer<typeof createMenuSchema>): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = createMenuSchema.safeParse(input);
         if (!parsed.success) {
@@ -156,7 +177,17 @@ export async function createAppMenuAction(input: z.infer<typeof createMenuSchema
             return { success: false, message: `Key menu "${parsed.data.key}" sudah digunakan.` };
         }
 
-        await db.insert(appMenus).values(parsed.data);
+        const [created] = await db.insert(appMenus).values(parsed.data).returning({ id: appMenus.id });
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'PERMISSIONS',
+            action: 'CREATE',
+            entityType: 'app_menu',
+            entityId: created?.id ?? parsed.data.key,
+            summary: `Menambahkan menu aplikasi "${parsed.data.label}" (${parsed.data.key})`,
+            afterData: parsed.data,
+        });
 
         revalidateAllMenuPaths();
         return { success: true, message: `Menu "${parsed.data.label}" berhasil ditambahkan.` };
@@ -171,7 +202,7 @@ export async function createAppMenuAction(input: z.infer<typeof createMenuSchema
 
 export async function updateAppMenuAction(input: z.infer<typeof updateMenuSchema>): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         const parsed = updateMenuSchema.safeParse(input);
         if (!parsed.success) {
@@ -180,6 +211,16 @@ export async function updateAppMenuAction(input: z.infer<typeof updateMenuSchema
 
         const { id, ...rest } = parsed.data;
         await db.update(appMenus).set(rest).where(eq(appMenus.id, id));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'PERMISSIONS',
+            action: 'UPDATE',
+            entityType: 'app_menu',
+            entityId: id,
+            summary: `Memperbarui menu aplikasi "${rest.label}"`,
+            afterData: rest,
+        });
 
         revalidateAllMenuPaths();
         return { success: true, message: `Menu "${rest.label}" berhasil diperbarui.` };
@@ -194,13 +235,22 @@ export async function updateAppMenuAction(input: z.infer<typeof updateMenuSchema
 
 export async function deleteAppMenuAction(menuId: string): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN']);
+        const actor = await requireRoles(['ADMIN']);
 
         if (!z.string().uuid().safeParse(menuId).success) {
             return { success: false, message: 'ID menu tidak valid.' };
         }
 
         await db.delete(appMenus).where(eq(appMenus.id, menuId));
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'PERMISSIONS',
+            action: 'DELETE',
+            entityType: 'app_menu',
+            entityId: menuId,
+            summary: `Menghapus menu aplikasi (${menuId})`,
+        });
 
         revalidateAllMenuPaths();
         return { success: true, message: 'Menu berhasil dihapus dari katalog.' };

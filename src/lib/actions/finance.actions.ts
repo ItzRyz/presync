@@ -6,6 +6,7 @@ import { desc, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { cashTransactions } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 import { recordCashTransactionSchema } from '@/lib/validation/finance.schema';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
@@ -73,6 +74,24 @@ export async function recordCashTransactionAction(
         revalidatePath('/finance/transactions');
         revalidatePath('/finance/ledger');
         revalidatePath('/dashboard');
+
+        await recordAuditLog({
+            actor: { id: operator.id, name: operator.fullName, email: operator.email },
+            module: 'FINANCE',
+            action: 'CREATE',
+            entityType: 'cash_transaction',
+            summary:
+                type === 'IN'
+                    ? `Mencatat pemasukan kas Rp ${amount.toLocaleString('id-ID')} (${category})`
+                    : `Mencatat pengeluaran kas Rp ${amount.toLocaleString('id-ID')} (${category})`,
+            afterData: {
+                type,
+                memberId: type === 'IN' ? (memberId ?? null) : null,
+                category,
+                amount,
+                description,
+            },
+        });
 
         return {
             success: true,
@@ -148,6 +167,21 @@ export async function recordBatchDuesAction(input: {
         revalidatePath('/dashboard');
 
         const totalAmount = input.amount * uniqueMemberIds.length;
+        await recordAuditLog({
+            actor: { id: operator.id, name: operator.fullName, email: operator.email },
+            module: 'FINANCE',
+            action: 'CREATE',
+            entityType: 'cash_transaction_batch',
+            summary: `Mencatat iuran kas massal untuk ${uniqueMemberIds.length} anggota (Total Rp ${totalAmount.toLocaleString('id-ID')})`,
+            afterData: {
+                memberCount: uniqueMemberIds.length,
+                category: input.category || 'Iuran Kas Rutin',
+                amountPerMember: input.amount,
+                totalAmount,
+                description,
+            },
+        });
+
         return {
             success: true,
             message: `Berhasil mencatat ${uniqueMemberIds.length} iuran anggota (Total +Rp ${totalAmount.toLocaleString('id-ID')}).`,

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { classes, classSessions } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 import {
     createClassSchema,
     createSessionSchema,
@@ -55,7 +56,17 @@ export async function createClassAction(
             return { success: false, message: parsed.error.issues[0].message };
         }
 
-        await db.insert(classes).values({ ...parsed.data, createdBy: user.id });
+        const [created] = await db.insert(classes).values({ ...parsed.data, createdBy: user.id }).returning({ id: classes.id });
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'CLASSES',
+            action: 'CREATE',
+            entityType: 'class',
+            entityId: created?.id,
+            summary: `Membuat kelas baru "${parsed.data.name}"`,
+            afterData: parsed.data,
+        });
 
         revalidatePath('/classes');
         return { success: true, message: 'Kelas berhasil dibuat.' };
@@ -69,7 +80,7 @@ export async function updateClassAction(
     data: UpdateClassInput
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(CLASS_MANAGEMENT_ROLES);
+        const user = await requireRoles(CLASS_MANAGEMENT_ROLES);
 
         if (!z.uuid().safeParse(classId).success) {
             return { success: false, message: 'ID kelas tidak valid.' };
@@ -97,6 +108,16 @@ export async function updateClassAction(
             return { success: false, message: 'Kelas tidak ditemukan.' };
         }
 
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'CLASSES',
+            action: 'UPDATE',
+            entityType: 'class',
+            entityId: classId,
+            summary: `Memperbarui jadwal kelas "${parsed.data.name}"`,
+            afterData: parsed.data,
+        });
+
         revalidatePath('/classes');
         revalidatePath(`/classes/${classId}`);
         return { success: true, message: 'Jadwal kelas berhasil diperbarui.' };
@@ -110,7 +131,7 @@ export async function toggleClassActiveAction(
     isActive: boolean
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(CLASS_MANAGEMENT_ROLES);
+        const user = await requireRoles(CLASS_MANAGEMENT_ROLES);
 
         const parsed = toggleClassActiveSchema.safeParse({ classId, isActive });
         if (!parsed.success) {
@@ -126,6 +147,19 @@ export async function toggleClassActiveAction(
         if (!updated) {
             return { success: false, message: 'Kelas tidak ditemukan.' };
         }
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'CLASSES',
+            action: 'UPDATE',
+            entityType: 'class',
+            entityId: updated.id,
+            summary: updated.isActive
+                ? `Mengaktifkan kembali kelas "${updated.name}"`
+                : `Mengarsipkan kelas "${updated.name}"`,
+            beforeData: { isActive: !updated.isActive },
+            afterData: { isActive: updated.isActive },
+        });
 
         revalidatePath('/classes');
         revalidatePath(`/classes/${updated.id}`);
@@ -145,7 +179,7 @@ export async function createSessionAction(
     formData: FormData
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(CLASS_MANAGEMENT_ROLES);
+        const user = await requireRoles(CLASS_MANAGEMENT_ROLES);
 
         const parsed = createSessionSchema.safeParse({
             classId: formData.get('classId'),
@@ -158,14 +192,24 @@ export async function createSessionAction(
 
         const parentClass = await db.query.classes.findFirst({
             where: eq(classes.id, parsed.data.classId),
-            columns: { id: true, isActive: true },
+            columns: { id: true, isActive: true, name: true },
         });
         if (!parentClass || !parentClass.isActive) {
             return { success: false, message: 'Kelas tidak ditemukan atau tidak aktif.' };
         }
 
         // Sesi baru langsung terbuka untuk absensi (default kolom is_open = true).
-        await db.insert(classSessions).values(parsed.data);
+        const [createdSession] = await db.insert(classSessions).values(parsed.data).returning({ id: classSessions.id });
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'CLASSES',
+            action: 'CREATE',
+            entityType: 'class_session',
+            entityId: createdSession?.id,
+            summary: `Membuka sesi pertemuan "${parsed.data.topic}" untuk kelas ${parentClass.name}`,
+            afterData: parsed.data,
+        });
 
         revalidatePath(`/classes/${parsed.data.classId}`);
         revalidatePath('/attendance/scan');
@@ -177,7 +221,7 @@ export async function createSessionAction(
 
 export async function setSessionOpenAction(input: SetSessionOpenInput): Promise<ActionResponse> {
     try {
-        await requireRoles(CLASS_MANAGEMENT_ROLES);
+        const user = await requireRoles(CLASS_MANAGEMENT_ROLES);
 
         const parsed = setSessionOpenSchema.safeParse(input);
         if (!parsed.success) {
@@ -193,6 +237,16 @@ export async function setSessionOpenAction(input: SetSessionOpenInput): Promise<
         if (!updated) {
             return { success: false, message: 'Sesi tidak ditemukan.' };
         }
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'CLASSES',
+            action: 'UPDATE',
+            entityType: 'class_session',
+            entityId: parsed.data.sessionId,
+            summary: parsed.data.isOpen ? 'Membuka sesi absensi' : 'Menutup sesi absensi',
+            afterData: { isOpen: parsed.data.isOpen },
+        });
 
         revalidatePath(`/classes/${updated.classId}`);
         revalidatePath('/attendance/scan');

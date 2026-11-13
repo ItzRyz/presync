@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
 import { createClient } from '@/lib/supabase/server';
+import { recordAuditLog } from '@/lib/audit';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
 const updateOwnProfileSchema = z.object({
@@ -55,6 +56,17 @@ export async function updateOwnProfileAction(input: {
         const supabase = await createClient();
         await supabase.auth.updateUser({
             data: { full_name: parsed.data.fullName },
+        });
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'PROFILE',
+            action: 'UPDATE',
+            entityType: 'user',
+            entityId: user.id,
+            summary: `Memperbarui nama profil menjadi "${parsed.data.fullName}"`,
+            beforeData: { fullName: user.fullName },
+            afterData: { fullName: parsed.data.fullName },
         });
 
         revalidatePath('/profile');
@@ -109,6 +121,15 @@ export async function changeOwnPasswordAction(input: {
                 message: 'Gagal memperbarui password: ' + updateError.message,
             };
         }
+
+        await recordAuditLog({
+            actor: { id: user.id, name: user.fullName, email: user.email },
+            module: 'AUTH',
+            action: 'PASSWORD_CHANGE',
+            entityType: 'user',
+            entityId: user.id,
+            summary: `Mengubah password akun (${user.email})`,
+        });
 
         return { success: true, message: 'Password akun berhasil diperbarui.' };
     } catch (error) {

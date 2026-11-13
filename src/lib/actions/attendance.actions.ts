@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { attendances, classSessions, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
+import { recordAuditLog } from '@/lib/audit';
 import {
     ATTENDANCE_STATUS_LABELS,
     recordManualAttendanceSchema,
@@ -77,6 +78,21 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
             return { success: false, message: `${member.fullName} sudah tercatat hadir di sesi ini.` };
         }
 
+        await recordAuditLog({
+            actor: { id: operator.id, name: operator.fullName, email: operator.email },
+            module: 'ATTENDANCE',
+            action: 'CHECK_IN',
+            entityType: 'attendance',
+            entityId: inserted[0].id,
+            summary: `Scan absensi ${member.fullName} (${member.barcodeId}) via ${SCAN_METHOD[format]}`,
+            afterData: {
+                sessionId,
+                userId: member.id,
+                memberName: member.fullName,
+                scanMethod: SCAN_METHOD[format],
+            },
+        });
+
         revalidatePath('/attendance/history');
         revalidatePath(`/classes/${session.classId}`);
         return {
@@ -142,6 +158,22 @@ export async function recordManualAttendanceAction(
                 },
             });
 
+        await recordAuditLog({
+            actor: { id: operator.id, name: operator.fullName, email: operator.email },
+            module: 'ATTENDANCE',
+            action: 'CREATE',
+            entityType: 'attendance',
+            entityId: `${sessionId}:${member.id}`,
+            summary: `Absensi manual ${member.fullName} (${ATTENDANCE_STATUS_LABELS[status]})`,
+            afterData: {
+                sessionId,
+                userId: member.id,
+                memberName: member.fullName,
+                status,
+                scanMethod: 'MANUAL',
+            },
+        });
+
         revalidatePath(`/classes/${session.classId}`);
         revalidatePath('/attendance/history');
         return {
@@ -162,7 +194,7 @@ export async function updateAttendanceStatusAction(
     status: AttendanceStatus
 ): Promise<ActionResponse> {
     try {
-        await requireRoles(['ADMIN', 'CLASS_MANAGER']);
+        const operator = await requireRoles(['ADMIN', 'CLASS_MANAGER']);
 
         const parsed = updateAttendanceStatusSchema.safeParse({ attendanceId, status });
         if (!parsed.success) {
@@ -171,7 +203,7 @@ export async function updateAttendanceStatusAction(
 
         const existing = await db.query.attendances.findFirst({
             where: eq(attendances.id, parsed.data.attendanceId),
-            columns: { id: true },
+            columns: { id: true, status: true },
             with: {
                 session: { columns: { classId: true } },
                 user: { columns: { fullName: true } },
@@ -186,6 +218,17 @@ export async function updateAttendanceStatusAction(
             .update(attendances)
             .set({ status: parsed.data.status })
             .where(eq(attendances.id, parsed.data.attendanceId));
+
+        await recordAuditLog({
+            actor: { id: operator.id, name: operator.fullName, email: operator.email },
+            module: 'ATTENDANCE',
+            action: 'UPDATE',
+            entityType: 'attendance',
+            entityId: parsed.data.attendanceId,
+            summary: `Mengubah status kehadiran ${existing.user.fullName} dari ${existing.status} menjadi ${parsed.data.status}`,
+            beforeData: { status: existing.status },
+            afterData: { status: parsed.data.status },
+        });
 
         revalidatePath(`/classes/${existing.session.classId}`);
         revalidatePath('/attendance/history');

@@ -35,6 +35,7 @@ export function EditUserDialog({
         fullName: string;
         email: string;
         barcodeId: string;
+        batch: string;
         divisionId: string | null;
     };
     divisions: DivisionOption[];
@@ -42,6 +43,8 @@ export function EditUserDialog({
     const [open, setOpen] = useState(false);
     const [fullName, setFullName] = useState(user.fullName);
     const [email, setEmail] = useState(user.email);
+    const [batch, setBatch] = useState(user.batch);
+    const [barcodeId, setBarcodeId] = useState(user.barcodeId);
     const [divisionId, setDivisionId] = useState<string>(user.divisionId ?? '');
     const [isPending, startTransition] = useTransition();
 
@@ -57,6 +60,8 @@ export function EditUserDialog({
                 userId: user.id,
                 fullName,
                 email,
+                batch,
+                barcodeId,
                 divisionId: divisionId || null,
             });
 
@@ -102,6 +107,32 @@ export function EditUserDialog({
                             onChange={(e) => setEmail(e.target.value)}
                             required
                         />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor={`edit-batch-${user.id}`}>Batch (2 Digit)</Label>
+                            <Input
+                                id={`edit-batch-${user.id}`}
+                                value={batch}
+                                onChange={(e) => setBatch(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                                required
+                                maxLength={2}
+                                pattern="\d{2}"
+                                className="font-mono"
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor={`edit-barcode-${user.id}`}>ID ISC</Label>
+                            <Input
+                                id={`edit-barcode-${user.id}`}
+                                value={barcodeId}
+                                onChange={(e) => setBarcodeId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                                required
+                                maxLength={32}
+                                className="font-mono"
+                            />
+                        </div>
                     </div>
 
                     <div className="grid gap-1.5">

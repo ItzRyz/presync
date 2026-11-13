@@ -66,6 +66,7 @@ export const users = pgTable(
     
     // Kode Alfanumerik tanpa simbol (Contoh: "ISC2601009") - Sangat optimal untuk Barcode Code 128B/128C & QR
     barcodeId: varchar('barcode_id', { length: 32 }).notNull().unique(),
+    batch: varchar('batch', { length: 2 }).default('01').notNull(),
     
     // Relasi ke divisi anggota
     divisionId: uuid('division_id').references(() => divisions.id, { onDelete: 'set null' }),
@@ -77,6 +78,7 @@ export const users = pgTable(
     // Index utama untuk lookup cepat saat proses Scan QR / Barcode 128
     uniqueIndex('idx_users_barcode_id').on(table.barcodeId),
     index('idx_users_division_id').on(table.divisionId),
+    index('idx_users_batch').on(table.batch),
   ]
 );
 

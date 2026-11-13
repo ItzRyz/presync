@@ -38,6 +38,8 @@ export function CreateUserDialog({
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [batch, setBatch] = useState('01');
+    const [barcodeId, setBarcodeId] = useState('');
     const [divisionId, setDivisionId] = useState<string>('');
     const [selectedRoleCodes, setSelectedRoleCodes] = useState<string[]>(['MEMBER']);
     const [isPending, startTransition] = useTransition();
@@ -60,6 +62,8 @@ export function CreateUserDialog({
                 fullName,
                 email,
                 password,
+                batch,
+                barcodeId: barcodeId.trim() || undefined,
                 divisionId: divisionId || null,
                 roleCodes: selectedRoleCodes,
             });
@@ -69,6 +73,8 @@ export function CreateUserDialog({
                 setFullName('');
                 setEmail('');
                 setPassword('');
+                setBatch('01');
+                setBarcodeId('');
                 setDivisionId('');
                 setSelectedRoleCodes(['MEMBER']);
                 setOpen(false);
@@ -113,6 +119,33 @@ export function CreateUserDialog({
                             required
                             placeholder="budi@example.com"
                         />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="create-batch">Batch (2 Digit)</Label>
+                            <Input
+                                id="create-batch"
+                                value={batch}
+                                onChange={(e) => setBatch(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                                required
+                                maxLength={2}
+                                pattern="\d{2}"
+                                placeholder="03"
+                                className="font-mono"
+                            />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="create-barcode">ID ISC (Opsional)</Label>
+                            <Input
+                                id="create-barcode"
+                                value={barcodeId}
+                                onChange={(e) => setBarcodeId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                                maxLength={32}
+                                placeholder="Auto (ISC...)"
+                                className="font-mono"
+                            />
+                        </div>
                     </div>
 
                     <div className="grid gap-1.5">

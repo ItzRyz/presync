@@ -27,23 +27,29 @@ export function BulkImportUsersDialog() {
         import('xlsx').then((XLSX) => {
             const templateData = [
                 {
+                    'ID ISC': 'ISC2601009',
                     'Nama Lengkap': 'Ahmad Fauzi',
                     'Email': 'ahmad.fauzi@example.com',
                     'Password': 'Password123!',
+                    'Batch': '03',
                     'Divisi': 'WEB_DEV',
                     'Role': 'MEMBER',
                 },
                 {
+                    'ID ISC': '',
                     'Nama Lengkap': 'Siti Nurhaliza',
                     'Email': 'siti.nur@example.com',
                     'Password': 'Password123!',
+                    'Batch': '03',
                     'Divisi': 'UI_UX',
                     'Role': 'MEMBER, CLASS_MANAGER',
                 },
                 {
+                    'ID ISC': 'ISC2603011',
                     'Nama Lengkap': 'Budi Wicaksono',
                     'Email': 'budi.wicak@example.com',
                     'Password': 'Password123!',
+                    'Batch': '04',
                     'Divisi': 'ML',
                     'Role': 'MEMBER',
                 },
@@ -101,7 +107,7 @@ export function BulkImportUsersDialog() {
                 <DialogHeader>
                     <DialogTitle>Import Pengguna Massal via Excel</DialogTitle>
                     <DialogDescription>
-                        Unggah file spreadsheet (.xlsx / .xls) untuk mendaftarkan banyak anggota sekaligus beserta pembuatan ID Barcode otomatis.
+                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password, Batch (2 digit), Divisi, dan Role.
                     </DialogDescription>
                 </DialogHeader>
 

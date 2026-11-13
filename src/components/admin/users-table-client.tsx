@@ -21,6 +21,7 @@ export type AdminUserRow = {
     email: string;
     fullName: string;
     barcodeId: string;
+    batch: string;
     isActive: boolean;
     divisionId: string | null;
     division: { id: string; code: string; name: string } | null;
@@ -49,9 +50,15 @@ export function UsersTableClient({
 }) {
     const [search, setSearch] = useState('');
     const [divisionFilter, setDivisionFilter] = useState('ALL');
+    const [batchFilter, setBatchFilter] = useState('ALL');
     const [roleFilter, setRoleFilter] = useState('ALL');
     const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
     const [page, setPage] = useState(1);
+
+    const batchOptions = useMemo(
+        () => Array.from(new Set(users.map((u) => u.batch))).sort(),
+        [users]
+    );
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -60,13 +67,15 @@ export function UsersTableClient({
                 const match =
                     u.fullName.toLowerCase().includes(q) ||
                     u.email.toLowerCase().includes(q) ||
-                    u.barcodeId.toLowerCase().includes(q);
+                    u.barcodeId.toLowerCase().includes(q) ||
+                    u.batch.toLowerCase().includes(q);
                 if (!match) return false;
             }
             if (divisionFilter !== 'ALL') {
                 if (divisionFilter === 'NONE' && u.divisionId !== null) return false;
                 if (divisionFilter !== 'NONE' && u.divisionId !== divisionFilter) return false;
             }
+            if (batchFilter !== 'ALL' && u.batch !== batchFilter) return false;
             if (roleFilter !== 'ALL') {
                 if (!u.userRoles.some((ur) => ur.role.code === roleFilter)) return false;
             }
@@ -74,7 +83,7 @@ export function UsersTableClient({
             if (statusFilter === 'INACTIVE' && u.isActive) return false;
             return true;
         });
-    }, [users, search, divisionFilter, roleFilter, statusFilter]);
+    }, [users, search, divisionFilter, batchFilter, roleFilter, statusFilter]);
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
@@ -154,6 +163,23 @@ export function UsersTableClient({
                         </select>
 
                         <select
+                            aria-label="Filter batch"
+                            value={batchFilter}
+                            onChange={(e) => {
+                                setBatchFilter(e.target.value);
+                                setPage(1);
+                            }}
+                            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
+                        >
+                            <option value="ALL">Semua Batch</option>
+                            {batchOptions.map((b) => (
+                                <option key={b} value={b}>
+                                    Batch {b}
+                                </option>
+                            ))}
+                        </select>
+
+                        <select
                             aria-label="Filter role"
                             value={roleFilter}
                             onChange={(e) => {
@@ -199,7 +225,8 @@ export function UsersTableClient({
                     <TableHeader>
                         <TableRow className="bg-muted/40">
                             <TableHead>Nama Lengkap & Email</TableHead>
-                            <TableHead>ID Anggota</TableHead>
+                            <TableHead>ID ISC</TableHead>
+                            <TableHead>Batch</TableHead>
                             <TableHead>Divisi</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Role Aktif</TableHead>
@@ -210,7 +237,7 @@ export function UsersTableClient({
                         {paginated.length === 0 ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={6}
+                                    colSpan={7}
                                     className="py-10 text-center text-xs text-muted-foreground"
                                 >
                                     Tidak ada pengguna yang cocok dengan filter pencarian.
@@ -228,6 +255,11 @@ export function UsersTableClient({
                                             </span>
                                         </TableCell>
                                         <TableCell className="font-mono text-xs">{u.barcodeId}</TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className="font-mono text-[11px]">
+                                                {u.batch}
+                                            </Badge>
+                                        </TableCell>
                                         <TableCell className="text-xs">
                                             {u.division?.name ?? 'Tanpa divisi'}
                                         </TableCell>
@@ -257,6 +289,7 @@ export function UsersTableClient({
                                                         fullName: u.fullName,
                                                         email: u.email,
                                                         barcodeId: u.barcodeId,
+                                                        batch: u.batch,
                                                         divisionId: u.divisionId,
                                                     }}
                                                     divisions={divisions}

@@ -1,9 +1,24 @@
 import { z } from 'zod';
 
+export const batchSchema = z
+    .string()
+    .trim()
+    .regex(/^\d{2}$/, { message: 'Batch harus berupa 2 digit angka (contoh: 03)' });
+
+export const optionalBarcodeIdSchema = z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(32, { message: 'ID ISC maksimal 32 karakter' })
+    .regex(/^[A-Z0-9]*$/, { message: 'ID ISC hanya boleh huruf dan angka tanpa spasi' })
+    .optional();
+
 export const createUserAdminSchema = z.object({
     fullName: z.string().min(3, { message: 'Nama lengkap minimal 3 karakter' }),
     email: z.string().email({ message: 'Format email tidak valid' }),
     password: z.string().min(6, { message: 'Password minimal 6 karakter' }),
+    batch: batchSchema,
+    barcodeId: optionalBarcodeIdSchema,
     divisionId: z.string().uuid({ message: 'Divisi wajib dipilih' }).nullable().optional(),
     roleCodes: z.array(z.string()).min(1, { message: 'Minimal 1 role wajib dipilih' }),
 });
@@ -12,6 +27,14 @@ export const updateUserAdminSchema = z.object({
     userId: z.string().uuid({ message: 'ID pengguna tidak valid' }),
     fullName: z.string().min(3, { message: 'Nama lengkap minimal 3 karakter' }),
     email: z.string().email({ message: 'Format email tidak valid' }),
+    batch: batchSchema,
+    barcodeId: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .min(3, { message: 'ID ISC minimal 3 karakter' })
+        .max(32, { message: 'ID ISC maksimal 32 karakter' })
+        .regex(/^[A-Z0-9]+$/, { message: 'ID ISC hanya boleh huruf dan angka tanpa spasi' }),
     divisionId: z.string().uuid({ message: 'Divisi tidak valid' }).nullable().optional(),
 });
 

@@ -24,6 +24,7 @@ export async function listAllUsersWithRoles() {
             email: users.email,
             fullName: users.fullName,
             barcodeId: users.barcodeId,
+            batch: users.batch,
             isActive: users.isActive,
             createdAt: users.createdAt,
             divisionId: divisions.id,
@@ -47,6 +48,7 @@ export async function listAllUsersWithRoles() {
             email: string;
             fullName: string;
             barcodeId: string;
+            batch: string;
             isActive: boolean;
             createdAt: Date;
             divisionId: string | null;
@@ -66,6 +68,7 @@ export async function listAllUsersWithRoles() {
                 email: r.email,
                 fullName: r.fullName,
                 barcodeId: r.barcodeId,
+                batch: r.batch,
                 isActive: r.isActive,
                 createdAt: r.createdAt,
                 divisionId: r.divisionId,

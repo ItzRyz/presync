@@ -40,6 +40,18 @@ export async function createUserAdminAction(
             return { success: false, message: 'Email sudah terdaftar di sistem.' };
         }
 
+        const customBarcodeId = parsed.data.barcodeId?.trim().toUpperCase() || '';
+        if (customBarcodeId) {
+            const existingBarcode = await db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.barcodeId, customBarcodeId))
+                .limit(1);
+            if (existingBarcode.length > 0) {
+                return { success: false, message: 'ID ISC sudah digunakan oleh pengguna lain.' };
+            }
+        }
+
         // Cari prefix divisi
         let prefix = '01';
         if (parsed.data.divisionId) {
@@ -72,22 +84,26 @@ export async function createUserAdminAction(
         const year2d = String(new Date().getFullYear()).slice(-2);
 
         await db.transaction(async (tx) => {
-            const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
+            let barcodeId = customBarcodeId;
+            if (!barcodeId) {
+                const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
 
-            await tx.execute(
-                sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
-            );
-            const seqResult = await tx.execute<{ seq: string }>(
-                sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
-            );
-            const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
-            const barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+                await tx.execute(
+                    sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
+                );
+                const seqResult = await tx.execute<{ seq: string }>(
+                    sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
+                );
+                const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
+                barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+            }
 
             await tx.insert(users).values({
                 id: newUserId,
                 email: parsed.data.email.toLowerCase(),
                 fullName: parsed.data.fullName,
                 barcodeId,
+                batch: parsed.data.batch,
                 divisionId: parsed.data.divisionId ?? null,
                 isActive: true,
             });
@@ -129,13 +145,24 @@ export async function updateUserAdminAction(
         }
 
         const [existing] = await db
-            .select({ id: users.id, email: users.email })
+            .select({ id: users.id, email: users.email, barcodeId: users.barcodeId })
             .from(users)
             .where(eq(users.id, parsed.data.userId))
             .limit(1);
 
         if (!existing) {
             return { success: false, message: 'Pengguna tidak ditemukan.' };
+        }
+
+        if (parsed.data.barcodeId !== existing.barcodeId) {
+            const [dupBarcode] = await db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.barcodeId, parsed.data.barcodeId))
+                .limit(1);
+            if (dupBarcode) {
+                return { success: false, message: 'ID ISC sudah digunakan oleh pengguna lain.' };
+            }
         }
 
         // Jika email diubah, sinkronkan ke Supabase Auth
@@ -155,6 +182,8 @@ export async function updateUserAdminAction(
             .set({
                 fullName: parsed.data.fullName,
                 email: parsed.data.email.toLowerCase(),
+                batch: parsed.data.batch,
+                barcodeId: parsed.data.barcodeId,
                 divisionId: parsed.data.divisionId ?? null,
             })
             .where(eq(users.id, parsed.data.userId));
@@ -498,6 +527,7 @@ export async function bulkImportUsersAction(
 
         let successCount = 0;
         const errors: { row: number; email: string; reason: string }[] = [];
+        const seenBarcodes = new Set<string>();
 
         await db.execute(
             sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
@@ -516,6 +546,20 @@ export async function bulkImportUsersAction(
             const password = String(
                 row['Password'] ?? row['password'] ?? 'isc123456'
             ).trim();
+            const batchRaw = String(
+                row['Batch'] ?? row['batch'] ?? row['Angkatan'] ?? ''
+            ).trim();
+            const customBarcodeRaw = String(
+                row['ID ISC'] ??
+                    row['id_isc'] ??
+                    row['ISC ID'] ??
+                    row['Barcode ID'] ??
+                    row['barcode_id'] ??
+                    row['barcodeId'] ??
+                    ''
+            )
+                .trim()
+                .toUpperCase();
             const divisionRaw = String(
                 row['Divisi'] ?? row['divisi'] ?? row['division'] ?? ''
             ).trim().toUpperCase();
@@ -536,6 +580,54 @@ export async function bulkImportUsersAction(
             if (password.length < 6) {
                 errors.push({ row: rowNumber, email, reason: 'Password minimal 6 karakter' });
                 continue;
+            }
+
+            // Normalisasi & validasi Batch (2 digit, default '01' jika kosong)
+            let batch = '01';
+            if (batchRaw !== '') {
+                if (!/^\d{1,2}$/.test(batchRaw)) {
+                    errors.push({
+                        row: rowNumber,
+                        email,
+                        reason: 'Batch harus berupa 2 digit angka (contoh: 03)',
+                    });
+                    continue;
+                }
+                batch = batchRaw.padStart(2, '0');
+            }
+
+            // Validasi opsional ID ISC (jika diisi di Excel)
+            if (customBarcodeRaw !== '') {
+                if (!/^[A-Z0-9]{3,32}$/.test(customBarcodeRaw)) {
+                    errors.push({
+                        row: rowNumber,
+                        email,
+                        reason: 'ID ISC harus 3-32 karakter huruf/angka tanpa spasi',
+                    });
+                    continue;
+                }
+                if (seenBarcodes.has(customBarcodeRaw)) {
+                    errors.push({
+                        row: rowNumber,
+                        email,
+                        reason: `ID ISC ${customBarcodeRaw} duplikat dalam file Excel`,
+                    });
+                    continue;
+                }
+                const [existingBarcode] = await db
+                    .select({ id: users.id })
+                    .from(users)
+                    .where(eq(users.barcodeId, customBarcodeRaw))
+                    .limit(1);
+                if (existingBarcode) {
+                    errors.push({
+                        row: rowNumber,
+                        email,
+                        reason: `ID ISC ${customBarcodeRaw} sudah terdaftar di sistem`,
+                    });
+                    continue;
+                }
+                seenBarcodes.add(customBarcodeRaw);
             }
 
             // Cek duplikasi email di database
@@ -594,21 +686,25 @@ export async function bulkImportUsersAction(
 
             const newUserId = authData.user.id;
 
-            // Generate barcode id unik
+            // Generate barcode id unik jika ID ISC tidak diisi di Excel
             try {
                 await db.transaction(async (tx) => {
-                    const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
-                    const seqResult = await tx.execute<{ seq: string }>(
-                        sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
-                    );
-                    const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
-                    const barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+                    let barcodeId = customBarcodeRaw;
+                    if (!barcodeId) {
+                        const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
+                        const seqResult = await tx.execute<{ seq: string }>(
+                            sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
+                        );
+                        const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
+                        barcodeId = `ISC${year2d}${prefix}${seq3d}`;
+                    }
 
                     await tx.insert(users).values({
                         id: newUserId,
                         email,
                         fullName,
                         barcodeId,
+                        batch,
                         divisionId: divId,
                         isActive: true,
                     });

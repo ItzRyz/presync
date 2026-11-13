@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
-import { AdminSubnav } from '@/components/admin/admin-subnav';
+import { AdminHeader, AdminSidebar } from '@/components/admin/admin-sidebar';
 
 export const instant = false;
 
@@ -13,9 +13,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
     return (
         <div className="grid gap-6">
-            <AdminSubnav />
-            {children}
+            <AdminHeader />
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+                <AdminSidebar />
+                <div className="min-w-0 flex-1">{children}</div>
+            </div>
         </div>
     );
 }
-

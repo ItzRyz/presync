@@ -1,7 +1,7 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "../client";
-import { cashTransactions } from "../schema";
+import { cashTransactions, users } from "../schema";
 
 export async function listCashTransactions(typeFilter?: "IN" | "OUT") {
     return db.query.cashTransactions.findMany({
@@ -85,5 +85,65 @@ export async function getGeneralLedgerSummary() {
         currentBalance,
         monthlyRecap,
         recentEntries,
+    };
+}
+
+export type FinanceDashboardTransaction = {
+    id: string;
+    type: "IN" | "OUT";
+    category: string;
+    amount: number;
+    balanceBefore: number;
+    balanceAfter: number;
+    description: string;
+    memberId: string | null;
+    memberName: string | null;
+    transactionDate: string;
+};
+
+export async function getFinanceDashboardData() {
+    const [txRows, activeMembersResult] = await Promise.all([
+        db
+            .select({
+                id: cashTransactions.id,
+                type: cashTransactions.type,
+                category: cashTransactions.category,
+                amount: cashTransactions.amount,
+                balanceBefore: cashTransactions.balanceBefore,
+                balanceAfter: cashTransactions.balanceAfter,
+                description: cashTransactions.description,
+                memberId: cashTransactions.memberId,
+                memberName: users.fullName,
+                transactionDate: cashTransactions.transactionDate,
+            })
+            .from(cashTransactions)
+            .leftJoin(users, eq(cashTransactions.memberId, users.id))
+            .orderBy(asc(cashTransactions.transactionDate), asc(cashTransactions.id)),
+        db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(users)
+            .where(eq(users.isActive, true)),
+    ]);
+
+    const currentBalance = txRows.length > 0 ? txRows[txRows.length - 1].balanceAfter : 0;
+    const totalActiveMembers = activeMembersResult[0]?.count ?? 0;
+
+    const transactions: FinanceDashboardTransaction[] = txRows.map((row) => ({
+        id: row.id,
+        type: row.type,
+        category: row.category,
+        amount: row.amount,
+        balanceBefore: row.balanceBefore,
+        balanceAfter: row.balanceAfter,
+        description: row.description,
+        memberId: row.memberId,
+        memberName: row.memberName,
+        transactionDate: new Date(row.transactionDate).toISOString(),
+    }));
+
+    return {
+        currentBalance,
+        totalActiveMembers,
+        transactions,
     };
 }

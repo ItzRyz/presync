@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+    BarChart3,
     BookOpen,
     Calendar,
     CalendarDays,
@@ -174,6 +175,14 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                 <div className="pt-2 text-xs font-semibold text-muted-foreground uppercase px-3">
                                     Keuangan Kas
                                 </div>
+                                <Link
+                                    href="/finance"
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                                >
+                                    <BarChart3 className="size-4" />
+                                    Dashboard Keuangan
+                                </Link>
                                 {canManageFinance && (
                                     <Link
                                         href="/finance/dues"
@@ -327,6 +336,10 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                             }
                         />
                         <DropdownMenuContent align="center" className="w-52 rounded-xl p-1.5">
+                            <DropdownMenuItem render={<Link href="/finance" />}>
+                                <BarChart3 className="size-4 mr-2 text-primary" />
+                                <span>Dashboard Keuangan</span>
+                            </DropdownMenuItem>
                             {canManageFinance && (
                                 <DropdownMenuItem render={<Link href="/finance/dues" />}>
                                     <Wallet className="size-4 mr-2 text-primary" />

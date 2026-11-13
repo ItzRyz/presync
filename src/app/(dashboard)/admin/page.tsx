@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import {
     ArrowUpRight,
-    Building2,
     CalendarDays,
-    Settings2,
+    KeyRound,
     Shield,
     Users,
     Wallet,
@@ -233,97 +232,180 @@ export default async function AdminOverviewPage() {
                     </Card>
                 </div>
 
-                {/* Right Column (5/12): Quick CRUD Modules */}
+                {/* Right Column (5/12): RBAC Posture & Operational Pulse */}
                 <div className="grid gap-6 lg:col-span-5">
                     <Card className="glass-card">
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-sm font-semibold">
-                                Modul CRUD Administrasi
-                            </CardTitle>
-                            <CardDescription className="text-xs">
-                                Akses langsung ke panel pengelolaan data master & audit operasional.
-                            </CardDescription>
+                        <CardHeader className="flex flex-row items-center justify-between pb-3">
+                            <div>
+                                <CardTitle className="text-sm font-semibold">
+                                    Postur RBAC & Sebaran Role
+                                </CardTitle>
+                                <CardDescription className="text-xs">
+                                    Distribusi pengguna & izin menu aktif per role.
+                                </CardDescription>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 rounded-full text-xs"
+                                render={<Link href="/admin/permissions" />}
+                            >
+                                Kelola Akses
+                                <ArrowUpRight className="size-3" />
+                            </Button>
                         </CardHeader>
-                        <CardContent className="grid gap-3">
-                            <Link
-                                href="/admin/users"
-                                className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 p-3.5 transition-all hover:border-primary/50 hover:bg-primary/5"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                        <Users className="size-4" />
+                        <CardContent className="grid gap-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                        <KeyRound className="size-3.5 text-primary" />
+                                        <span>Menu Aktif</span>
                                     </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                            CRUD Pengguna & Bulk Import
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground">
-                                            Tambah, edit, hapus, reset password, & import Excel
-                                        </p>
-                                    </div>
+                                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                                        {stats.menusActive}
+                                        <span className="text-xs font-normal text-muted-foreground">
+                                            /{stats.menusTotal}
+                                        </span>
+                                    </p>
                                 </div>
-                                <ArrowUpRight className="size-4 text-muted-foreground" />
-                            </Link>
+                                <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+                                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                        <Shield className="size-3.5 text-amber-500" />
+                                        <span>User Override</span>
+                                    </div>
+                                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                                        {stats.userOverridesTotal}
+                                        <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                            khusus
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
 
-                            <Link
-                                href="/admin/roles"
-                                className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 p-3.5 transition-all hover:border-primary/50 hover:bg-primary/5"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                        <Shield className="size-4" />
+                            <div className="divide-y divide-border/60">
+                                {stats.roleDistribution.map((r) => (
+                                    <div
+                                        key={r.id}
+                                        className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                                                    {r.code}
+                                                </span>
+                                                <span className="truncate font-medium text-foreground">
+                                                    {r.name}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                                            <span>{r.userCount} user</span>
+                                            <span>·</span>
+                                            <span>{r.menuCount} menu</span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                            CRUD Master Roles (RBAC)
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground">
-                                            Buat & kelola hak akses role custom sistem
-                                        </p>
-                                    </div>
-                                </div>
-                                <ArrowUpRight className="size-4 text-muted-foreground" />
-                            </Link>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                            <Link
-                                href="/admin/divisions"
-                                className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 p-3.5 transition-all hover:border-primary/50 hover:bg-primary/5"
+                    <Card className="glass-card">
+                        <CardHeader className="flex flex-row items-center justify-between pb-3">
+                            <div>
+                                <CardTitle className="text-sm font-semibold">
+                                    Denyut Operasional Terbaru
+                                </CardTitle>
+                                <CardDescription className="text-xs">
+                                    Sesi kelas terkini & pergerakan kas terakhir.
+                                </CardDescription>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 rounded-full text-xs"
+                                render={<Link href="/admin/operations" />}
                             >
-                                <div className="flex items-center gap-3">
-                                    <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                        <Building2 className="size-4" />
+                                Audit
+                                <ArrowUpRight className="size-3" />
+                            </Button>
+                        </CardHeader>
+                        <CardContent className="grid gap-4">
+                            <div className="grid gap-2">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Sesi Kelas
+                                </p>
+                                {stats.recentSessions.length === 0 ? (
+                                    <p className="py-2 text-xs text-muted-foreground">
+                                        Belum ada sesi kelas tercatat.
+                                    </p>
+                                ) : (
+                                    <div className="divide-y divide-border/60">
+                                        {stats.recentSessions.map((s) => (
+                                            <Link
+                                                key={s.id}
+                                                href={`/classes/${s.classId}`}
+                                                className="flex items-center justify-between gap-2 py-2 text-xs transition-colors hover:text-primary"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-medium text-foreground">
+                                                        {s.topic}
+                                                    </p>
+                                                    <p className="truncate text-[11px] text-muted-foreground">
+                                                        {s.className} · {s.sessionDate}
+                                                    </p>
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <span className="font-mono text-[11px] text-muted-foreground">
+                                                        {s.attendanceCount} hadir
+                                                    </span>
+                                                    <Badge variant={s.isOpen ? 'default' : 'outline'}>
+                                                        {s.isOpen ? 'Terbuka' : 'Ditutup'}
+                                                    </Badge>
+                                                </div>
+                                            </Link>
+                                        ))}
                                     </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                            CRUD Master Divisi
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground">
-                                            Kelola kode, prefix barcode, & deskripsi divisi
-                                        </p>
-                                    </div>
-                                </div>
-                                <ArrowUpRight className="size-4 text-muted-foreground" />
-                            </Link>
+                                )}
+                            </div>
 
-                            <Link
-                                href="/admin/operations"
-                                className="flex items-center justify-between rounded-xl border border-border/60 bg-background/50 p-3.5 transition-all hover:border-primary/50 hover:bg-primary/5"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                                        <Settings2 className="size-4" />
+                            <div className="border-t border-border/60 pt-3 grid gap-2">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Transaksi Kas Terakhir
+                                </p>
+                                {stats.recentCash.length === 0 ? (
+                                    <p className="py-2 text-xs text-muted-foreground">
+                                        Belum ada transaksi kas tercatat.
+                                    </p>
+                                ) : (
+                                    <div className="divide-y divide-border/60">
+                                        {stats.recentCash.map((tx) => (
+                                            <div
+                                                key={tx.id}
+                                                className="flex items-center justify-between gap-2 py-2 text-xs"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-medium text-foreground">
+                                                        {tx.description}
+                                                    </p>
+                                                    <p className="truncate text-[11px] text-muted-foreground">
+                                                        {tx.category}
+                                                    </p>
+                                                </div>
+                                                <span
+                                                    className={`shrink-0 font-mono font-semibold ${
+                                                        tx.type === 'IN'
+                                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                                            : 'text-rose-600 dark:text-rose-400'
+                                                    }`}
+                                                >
+                                                    {tx.type === 'IN' ? '+' : '-'}Rp{' '}
+                                                    {tx.amount.toLocaleString('id-ID')}
+                                                </span>
+                                            </div>
+                                        ))}
                                     </div>
-                                    <div>
-                                        <p className="text-sm font-semibold text-foreground">
-                                            Kontrol Kelas, Presensi & Kas
-                                        </p>
-                                        <p className="text-[11px] text-muted-foreground">
-                                            Hapus kelas/sesi, koreksi presensi & rekalkulasi kas
-                                        </p>
-                                    </div>
-                                </div>
-                                <ArrowUpRight className="size-4 text-muted-foreground" />
-                            </Link>
+                                )}
+                            </div>
                         </CardContent>
                     </Card>
                 </div>

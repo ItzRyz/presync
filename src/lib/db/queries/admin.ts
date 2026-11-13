@@ -1,12 +1,15 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../client';
 import {
+    appMenus,
     attendances,
     cashTransactions,
     classes,
     classSessions,
     divisions,
+    roleMenuPermissions,
     roles,
+    userMenuPermissions,
     userRoles,
     users,
 } from '../schema';
@@ -21,6 +24,11 @@ export async function getAdminOverviewStats() {
         cashSummaryRows,
         divisionStatsRows,
         recentUsersRows,
+        roleDistributionRows,
+        menuCountRows,
+        overrideCountRows,
+        recentSessionsRows,
+        recentCashRows,
     ] = await Promise.all([
         db
             .select({
@@ -75,12 +83,69 @@ export async function getAdminOverviewStats() {
             .leftJoin(divisions, eq(users.divisionId, divisions.id))
             .orderBy(desc(users.createdAt))
             .limit(6),
+        db
+            .select({
+                id: roles.id,
+                code: roles.code,
+                name: roles.name,
+                userCount: sql<number>`count(distinct ${userRoles.userId})::int`,
+                menuCount: sql<number>`count(distinct case when ${roleMenuPermissions.canAccess} = true then ${roleMenuPermissions.menuId} end)::int`,
+            })
+            .from(roles)
+            .leftJoin(userRoles, eq(roles.id, userRoles.roleId))
+            .leftJoin(roleMenuPermissions, eq(roles.id, roleMenuPermissions.roleId))
+            .groupBy(roles.id)
+            .orderBy(asc(roles.code)),
+        db
+            .select({
+                total: sql<number>`count(*)::int`,
+                active: sql<number>`count(*) filter (where ${appMenus.isActive} = true)::int`,
+            })
+            .from(appMenus),
+        db
+            .select({
+                total: sql<number>`count(*)::int`,
+            })
+            .from(userMenuPermissions),
+        db
+            .select({
+                id: classSessions.id,
+                classId: classSessions.classId,
+                topic: classSessions.topic,
+                sessionDate: classSessions.sessionDate,
+                isOpen: classSessions.isOpen,
+                className: classes.name,
+                attendanceCount: sql<number>`count(${attendances.id})::int`,
+            })
+            .from(classSessions)
+            .innerJoin(classes, eq(classSessions.classId, classes.id))
+            .leftJoin(attendances, eq(classSessions.id, attendances.sessionId))
+            .groupBy(classSessions.id, classes.name)
+            .orderBy(
+                desc(classSessions.isOpen),
+                desc(classSessions.sessionDate),
+                desc(classSessions.createdAt)
+            )
+            .limit(4),
+        db
+            .select({
+                id: cashTransactions.id,
+                type: cashTransactions.type,
+                category: cashTransactions.category,
+                amount: cashTransactions.amount,
+                description: cashTransactions.description,
+                transactionDate: cashTransactions.transactionDate,
+            })
+            .from(cashTransactions)
+            .orderBy(desc(cashTransactions.transactionDate))
+            .limit(4),
     ]);
 
     const u = userCounts[0] ?? { total: 0, active: 0 };
     const c = classCountRows[0] ?? { total: 0, active: 0 };
     const s = sessionCountRows[0] ?? { total: 0, open: 0 };
     const tx = cashSummaryRows[0] ?? { totalTx: 0, totalIn: 0, totalOut: 0 };
+    const m = menuCountRows[0] ?? { total: 0, active: 0 };
 
     return {
         usersTotal: u.total,
@@ -93,8 +158,16 @@ export async function getAdminOverviewStats() {
         sessionsOpen: s.open,
         cashTxTotal: tx.totalTx,
         cashBalance: tx.totalIn - tx.totalOut,
+        cashTotalIn: tx.totalIn,
+        cashTotalOut: tx.totalOut,
+        menusTotal: m.total,
+        menusActive: m.active,
+        userOverridesTotal: overrideCountRows[0]?.total ?? 0,
         divisionDistribution: divisionStatsRows,
         recentUsers: recentUsersRows,
+        roleDistribution: roleDistributionRows,
+        recentSessions: recentSessionsRows,
+        recentCash: recentCashRows,
     };
 }
 

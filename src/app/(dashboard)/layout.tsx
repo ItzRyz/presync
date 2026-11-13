@@ -12,19 +12,21 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
     if (!user) redirect('/login');
 
     return (
-        <div className="flex min-h-screen flex-col bg-background ambient-canvas">
-            <AppTopbar
-                user={{
-                    fullName: user.fullName,
-                    email: user.email,
-                    barcodeId: user.barcodeId,
-                    divisionName: user.division?.name ?? null,
-                    roles: user.roles,
-                }}
-            />
-            <main className="flex-1 w-full px-4 py-6 sm:px-6 lg:px-8">
-                <div className="mx-auto w-full max-w-7xl">{children}</div>
-            </main>
+        <div className="min-h-screen bg-background ambient-canvas p-2 sm:p-4 lg:p-6">
+            <div className="mx-auto flex min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-2rem)] lg:min-h-[calc(100vh-3rem)] max-w-7xl flex-col overflow-hidden rounded-3xl border border-white/50 dark:border-white/10 bg-card/60 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
+                <AppTopbar
+                    user={{
+                        fullName: user.fullName,
+                        email: user.email,
+                        barcodeId: user.barcodeId,
+                        divisionName: user.division?.name ?? null,
+                        roles: user.roles,
+                    }}
+                />
+                <main className="flex-1 w-full px-4 py-6 sm:px-6 lg:px-8">
+                    {children}
+                </main>
+            </div>
         </div>
     );
 }

@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Layers } from 'lucide-react';
 import { listClassesWithDivision, listDivisions } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
 import { CreateClassDialog } from '@/components/classes/create-class-dialog';
 import { EditClassDialog } from '@/components/classes/edit-class-dialog';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export const instant = false;
@@ -25,21 +26,62 @@ export default async function ClassesPage() {
     ]);
 
     const divisionOptions = divisionList.map((d) => ({ id: d.id, name: d.name }));
+    const activeCount = classList.filter((c) => c.isActive).length;
+    const uniqueDivisions = new Set(classList.map((c) => c.division?.name).filter(Boolean)).size;
 
     return (
-        <div className="grid gap-5">
+        <div className="grid gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 className="font-heading text-xl font-semibold tracking-tight">
+                    <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
                         Jadwal Kelas Rutin
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                         Daftar kelas mingguan per divisi. Klik nama kelas untuk mengelola sesi pertemuan.
                     </p>
                 </div>
                 {canManage && classList.length > 0 && (
                     <CreateClassDialog divisions={divisionOptions} />
                 )}
+            </div>
+
+            {/* KPI Summary Row */}
+            <div className="grid gap-4 sm:grid-cols-3">
+                <Card className="glass-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <CalendarDays className="size-4" />
+                        </div>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{classList.length}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Total Kelas Terdaftar</p>
+                    </div>
+                </Card>
+
+                <Card className="glass-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="size-4" />
+                        </div>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{activeCount}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Kelas Aktif Berjalan</p>
+                    </div>
+                </Card>
+
+                <Card className="glass-card p-5">
+                    <div className="flex items-center justify-between">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <Layers className="size-4" />
+                        </div>
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{uniqueDivisions}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Divisi Terwakili</p>
+                    </div>
+                </Card>
             </div>
 
             {classList.length === 0 ? (

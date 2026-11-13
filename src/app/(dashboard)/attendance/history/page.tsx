@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation';
+import { CheckCircle2, Clock, History } from 'lucide-react';
 import { listAttendanceHistoryForUser, listRecentAttendanceHistory } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ExportCsvButton } from '@/components/ui/export-csv-button';
 
@@ -46,14 +48,17 @@ export default async function AttendanceHistoryPage() {
         METHOD_LABELS[r.scanMethod] || r.scanMethod,
     ]);
 
+    const presentCount = records.filter((r) => r.status === 'PRESENT').length;
+    const rate = records.length > 0 ? Math.round((presentCount / records.length) * 100) : 100;
+
     return (
-        <div className="grid gap-5">
+        <div className="grid gap-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                    <h1 className="font-heading text-xl font-semibold tracking-tight">
+                    <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
                         Riwayat Absensi
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                         {showAll
                             ? 'Menampilkan 100 catatan kehadiran terbaru seluruh anggota.'
                             : 'Daftar kehadiran Anda pada sesi pertemuan kelas ISC.'}
@@ -65,6 +70,39 @@ export default async function AttendanceHistoryPage() {
                     rows={csvRows}
                     label="Ekspor Riwayat CSV"
                 />
+            </div>
+
+            {/* KPI Summary Row */}
+            <div className="grid gap-4 sm:grid-cols-3">
+                <Card className="glass-card p-5">
+                    <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <History className="size-4" />
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{records.length}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Total Catatan Presensi</p>
+                    </div>
+                </Card>
+
+                <Card className="glass-card p-5">
+                    <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="size-4" />
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{presentCount}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Total Kehadiran (Hadir)</p>
+                    </div>
+                </Card>
+
+                <Card className="glass-card p-5">
+                    <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Clock className="size-4" />
+                    </div>
+                    <div className="mt-3">
+                        <span className="font-mono text-2xl font-bold text-foreground">{rate}%</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Rasio Kehadiran</p>
+                    </div>
+                </Card>
             </div>
 
             <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">

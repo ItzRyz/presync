@@ -2,11 +2,20 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { CalendarDays, CheckCircle2, Layers, Radio, ScanLine } from 'lucide-react';
-import { listClassesWithDivision, listDivisions, listOpenSessions } from '@/lib/db/queries';
+import {
+    getActiveSemester,
+    listBatches,
+    listClassesWithDivision,
+    listDivisions,
+    listOpenSessions,
+    listSemesters,
+} from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
+import { CloneClassButton } from '@/components/classes/clone-class-button';
 import { CreateClassDialog } from '@/components/classes/create-class-dialog';
 import { EditClassDialog } from '@/components/classes/edit-class-dialog';
+import { SemesterBatchFilter } from '@/components/classes/semester-batch-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,18 +26,36 @@ export const instant = false;
 /** "HH:MM:SS" dari Postgres -> "HH:MM" */
 const formatTime = (value: string) => value.slice(0, 5);
 
-export default async function ClassesPage() {
+export default async function ClassesPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ semester?: string; batch?: string }>;
+}) {
     await connection();
     const user = await requireMenuAccess('classes.list');
+    const resolved = await searchParams;
+
+    const [activeSemester, semesters, batches] = await Promise.all([
+        getActiveSemester(),
+        listSemesters(),
+        listBatches(),
+    ]);
+
+    const selectedSemesterId = resolved.semester ?? activeSemester?.id ?? 'ALL';
+    const selectedBatchId = resolved.batch ?? 'ALL';
 
     const canManage = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const [classList, divisionList, openSessions] = await Promise.all([
-        listClassesWithDivision(),
+        listClassesWithDivision({
+            semesterId: selectedSemesterId,
+            batchId: selectedBatchId,
+        }),
         canManage ? listDivisions() : Promise.resolve([]),
         listOpenSessions(),
     ]);
 
     const divisionOptions = divisionList.map((d) => ({ id: d.id, name: d.name }));
+    const batchOptions = batches.map((b) => ({ id: b.id, code: b.code, name: b.name }));
     const activeCount = classList.filter((c) => c.isActive).length;
     const uniqueDivisions = new Set(classList.map((c) => c.division?.name).filter(Boolean)).size;
 
@@ -40,12 +67,20 @@ export default async function ClassesPage() {
                         Jadwal Kelas Rutin
                     </h1>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                        Daftar kelas mingguan per divisi. Klik nama kelas untuk mengelola sesi pertemuan.
+                        Daftar kelas mingguan per divisi, semester, dan batch. Klik nama kelas untuk mengelola sesi pertemuan.
                     </p>
                 </div>
-                {canManage && classList.length > 0 && (
-                    <CreateClassDialog divisions={divisionOptions} />
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                    <SemesterBatchFilter
+                        semesters={semesters}
+                        batches={batchOptions}
+                        selectedSemesterId={selectedSemesterId}
+                        selectedBatchId={selectedBatchId}
+                    />
+                    {canManage && classList.length > 0 && (
+                        <CreateClassDialog divisions={divisionOptions} batches={batchOptions} />
+                    )}
+                </div>
             </div>
 
             {/* KPI Summary Row */}
@@ -163,6 +198,7 @@ export default async function ClassesPage() {
                         <div className="mt-6">
                             <CreateClassDialog
                                 divisions={divisionOptions}
+                                batches={batchOptions}
                                 triggerLabel="Buat Kelas Baru Sekarang"
                                 size="lg"
                             />
@@ -191,8 +227,20 @@ export default async function ClassesPage() {
                                         >
                                             {c.name}
                                         </Link>
+                                        <div className="mt-1 flex flex-wrap gap-1">
+                                            {c.semester && (
+                                                <Badge variant="outline" className="text-[10px]">
+                                                    {c.semester.name}
+                                                </Badge>
+                                            )}
+                                            {c.batch && (
+                                                <Badge variant="outline" className="text-[10px] font-mono">
+                                                    Batch {c.batch.code}
+                                                </Badge>
+                                            )}
+                                        </div>
                                         {c.description && (
-                                            <span className="block text-xs text-muted-foreground">
+                                            <span className="mt-1 block text-xs text-muted-foreground">
                                                 {c.description}
                                             </span>
                                         )}
@@ -211,19 +259,24 @@ export default async function ClassesPage() {
                                     </TableCell>
                                     {canManage && (
                                         <TableCell className="text-right">
-                                            <EditClassDialog
-                                                classItem={{
-                                                    id: c.id,
-                                                    name: c.name,
-                                                    description: c.description,
-                                                    divisionId: c.divisionId,
-                                                    dayOfWeek: c.dayOfWeek,
-                                                    startTime: c.startTime,
-                                                    endTime: c.endTime,
-                                                    isActive: c.isActive,
-                                                }}
-                                                divisions={divisionOptions}
-                                            />
+                                            <div className="inline-flex items-center justify-end gap-1.5">
+                                                {(!c.isActive || (activeSemester && c.semesterId && c.semesterId !== activeSemester.id)) && (
+                                                    <CloneClassButton classId={c.id} />
+                                                )}
+                                                <EditClassDialog
+                                                    classItem={{
+                                                        id: c.id,
+                                                        name: c.name,
+                                                        description: c.description,
+                                                        divisionId: c.divisionId,
+                                                        dayOfWeek: c.dayOfWeek,
+                                                        startTime: c.startTime,
+                                                        endTime: c.endTime,
+                                                        isActive: c.isActive,
+                                                    }}
+                                                    divisions={divisionOptions}
+                                                />
+                                            </div>
                                         </TableCell>
                                     )}
                                 </TableRow>

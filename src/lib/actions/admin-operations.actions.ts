@@ -1,11 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import {
     attendances,
     batches,
+    batchSemesters,
     cashTransactions,
     classes,
     classSessions,
@@ -222,7 +223,7 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
             return { success: false, message: parsed.error.issues[0].message };
         }
 
-        const { code, name, description, isActive } = parsed.data;
+        const { code, name, batchType, startDate, endDate, semesterIds, description, isActive } = parsed.data;
         const [dup] = await db
             .select({ id: batches.id })
             .from(batches)
@@ -236,9 +237,19 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
         const [created] = await db.insert(batches).values({
             code,
             name: name.trim(),
+            batchType,
+            startDate: startDate || null,
+            endDate: endDate || null,
             description: description?.trim() || null,
             isActive,
         }).returning({ id: batches.id });
+
+        if (created && semesterIds && semesterIds.length > 0) {
+            await db
+                .insert(batchSemesters)
+                .values(semesterIds.map((semesterId) => ({ batchId: created.id, semesterId })))
+                .onConflictDoNothing();
+        }
 
         await recordAuditLog({
             actor: { id: actor.id, name: actor.fullName, email: actor.email },
@@ -246,8 +257,8 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
             action: 'CREATE',
             entityType: 'batch',
             entityId: created?.id ?? code,
-            summary: `Menambahkan batch ${code} (${name.trim()})`,
-            afterData: { code, name: name.trim(), description: description?.trim() || null, isActive },
+            summary: `Menambahkan batch ${code} (${name.trim()}) [${batchType}]`,
+            afterData: { code, name: name.trim(), batchType, startDate, endDate, semesterIds, description: description?.trim() || null, isActive },
         });
 
         revalidatePath('/admin/batches');
@@ -270,9 +281,9 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
             return { success: false, message: parsed.error.issues[0].message };
         }
 
-        const { batchId, code, name, description, isActive } = parsed.data;
+        const { batchId, code, name, batchType, startDate, endDate, semesterIds, description, isActive } = parsed.data;
         const [existing] = await db
-            .select({ id: batches.id, code: batches.code })
+            .select({ id: batches.id, code: batches.code, isActive: batches.isActive })
             .from(batches)
             .where(eq(batches.id, batchId))
             .limit(1);
@@ -292,22 +303,47 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
             }
         }
 
+        let archivedClassesCount = 0;
+
         await db.transaction(async (tx) => {
             await tx
                 .update(batches)
                 .set({
                     code,
                     name: name.trim(),
+                    batchType,
+                    startDate: startDate || null,
+                    endDate: endDate || null,
                     description: description?.trim() || null,
                     isActive,
                 })
                 .where(eq(batches.id, batchId));
+
+            if (semesterIds !== undefined) {
+                await tx.delete(batchSemesters).where(eq(batchSemesters.batchId, batchId));
+                if (semesterIds.length > 0) {
+                    await tx
+                        .insert(batchSemesters)
+                        .values(semesterIds.map((semesterId) => ({ batchId, semesterId })))
+                        .onConflictDoNothing();
+                }
+            }
 
             if (code !== existing.code) {
                 await tx
                     .update(users)
                     .set({ batch: code, batchId })
                     .where(eq(users.batch, existing.code));
+            }
+
+            // Opsi 2A: Auto-archive kelas terkait saat batch dinonaktifkan / pergantian batch
+            if (existing.isActive && !isActive) {
+                const archived = await tx
+                    .update(classes)
+                    .set({ isActive: false })
+                    .where(and(eq(classes.batchId, batchId), eq(classes.isActive, true)))
+                    .returning({ id: classes.id });
+                archivedClassesCount = archived.length;
             }
         });
 
@@ -317,14 +353,24 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
             action: 'UPDATE',
             entityType: 'batch',
             entityId: batchId,
-            summary: `Memperbarui batch ${code} (${name.trim()})`,
-            beforeData: { code: existing.code },
-            afterData: { code, name: name.trim(), description: description?.trim() || null, isActive },
+            summary:
+                archivedClassesCount > 0
+                    ? `Memperbarui batch ${code} (${name.trim()}) & auto-arsip ${archivedClassesCount} kelas`
+                    : `Memperbarui batch ${code} (${name.trim()})`,
+            beforeData: { code: existing.code, isActive: existing.isActive },
+            afterData: { code, name: name.trim(), batchType, startDate, endDate, semesterIds, description: description?.trim() || null, isActive, archivedClassesCount },
         });
 
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
-        return { success: true, message: `Batch ${code} berhasil diperbarui.` };
+        revalidatePath('/classes');
+        return {
+            success: true,
+            message:
+                archivedClassesCount > 0
+                    ? `Batch ${code} dinonaktifkan & ${archivedClassesCount} kelas terkait otomatis diarsipkan.`
+                    : `Batch ${code} berhasil diperbarui.`,
+        };
     } catch (err) {
         console.error('updateBatchAction error:', err);
         return {

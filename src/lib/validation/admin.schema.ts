@@ -115,6 +115,10 @@ export const deleteDivisionSchema = z.object({
 export const createBatchSchema = z.object({
     code: batchSchema,
     name: z.string().trim().min(2, { message: 'Nama batch minimal 2 karakter' }).max(100),
+    batchType: z.enum(['REGULAR', 'ICC']).default('REGULAR'),
+    startDate: z.string().optional().nullable(),
+    endDate: z.string().optional().nullable(),
+    semesterIds: z.array(z.string().uuid()).optional(),
     description: z.string().max(500).optional(),
     isActive: z.boolean().default(true),
 });
@@ -123,9 +127,31 @@ export const updateBatchSchema = z.object({
     batchId: z.string().uuid({ message: 'ID batch tidak valid' }),
     code: batchSchema,
     name: z.string().trim().min(2, { message: 'Nama batch minimal 2 karakter' }).max(100),
+    batchType: z.enum(['REGULAR', 'ICC']).default('REGULAR'),
+    startDate: z.string().optional().nullable(),
+    endDate: z.string().optional().nullable(),
+    semesterIds: z.array(z.string().uuid()).optional(),
     description: z.string().max(500).optional(),
     isActive: z.boolean(),
 });
+
+export const createSemesterSchema = z.object({
+    code: z
+        .string()
+        .trim()
+        .min(2, { message: 'Kode semester minimal 2 karakter' })
+        .max(30, { message: 'Kode semester maksimal 30 karakter' }),
+    name: z.string().trim().min(3, { message: 'Nama semester minimal 3 karakter' }).max(120),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Tanggal mulai tidak valid' }),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Tanggal selesai tidak valid' }),
+});
+
+export const updateSemesterSchema = createSemesterSchema.extend({
+    semesterId: z.string().uuid({ message: 'ID semester tidak valid' }),
+});
+
+export type CreateSemesterInput = z.infer<typeof createSemesterSchema>;
+export type UpdateSemesterInput = z.infer<typeof updateSemesterSchema>;
 
 export const deleteBatchSchema = z.object({
     batchId: z.string().uuid({ message: 'ID batch tidak valid' }),

@@ -56,7 +56,13 @@ type TopbarUser = {
     allowedMenus?: string[];
 };
 
-export function AppTopbar({ user }: { user: TopbarUser }) {
+export function AppTopbar({
+    user,
+    activeSemesterName,
+}: {
+    user: TopbarUser;
+    activeSemesterName?: string | null;
+}) {
     const pathname = usePathname();
     const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -371,7 +377,7 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                     {/* Semester Pill Indicator */}
                     <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-border/50 bg-muted/40 px-3 py-1 font-mono text-[11px] text-muted-foreground">
                         <Calendar className="size-3 text-primary" />
-                        <span>Ganjil 2026/2027</span>
+                        <span>{activeSemesterName ?? 'Periode Belum Diatur'}</span>
                     </div>
 
                     <ThemeToggle />

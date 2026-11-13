@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { classes, classSessions } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { getActiveSemester } from '@/lib/db/queries/semesters';
 import {
     createClassSchema,
     createSessionSchema,
@@ -56,7 +57,19 @@ export async function createClassAction(
             return { success: false, message: parsed.error.issues[0].message };
         }
 
-        const [created] = await db.insert(classes).values({ ...parsed.data, createdBy: user.id }).returning({ id: classes.id });
+        const activeSemester = await getActiveSemester();
+        const rawBatchId = optionalField(formData, 'batchId');
+        const batchId = rawBatchId && z.uuid().safeParse(rawBatchId).success ? rawBatchId : null;
+
+        const [created] = await db
+            .insert(classes)
+            .values({
+                ...parsed.data,
+                semesterId: activeSemester?.id ?? null,
+                batchId,
+                createdBy: user.id,
+            })
+            .returning({ id: classes.id });
 
         await recordAuditLog({
             actor: { id: user.id, name: user.fullName, email: user.email },

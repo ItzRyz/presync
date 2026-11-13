@@ -1,8 +1,15 @@
 import { connection } from 'next/server';
 import { CheckCircle2, Clock, History } from 'lucide-react';
-import { listAttendanceHistoryForUser, listRecentAttendanceHistory } from '@/lib/db/queries';
+import {
+    getActiveSemester,
+    listAttendanceHistoryForUser,
+    listBatches,
+    listRecentAttendanceHistory,
+    listSemesters,
+} from '@/lib/db/queries';
 import { hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
+import { SemesterBatchFilter } from '@/components/classes/semester-batch-filter';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ExportCsvButton } from '@/components/ui/export-csv-button';
@@ -18,14 +25,51 @@ const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta',
 });
 
-export default async function ClassesHistoryPage() {
+export default async function ClassesHistoryPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ semester?: string; batch?: string }>;
+}) {
     await connection();
     const user = await requireMenuAccess('classes.history');
+    const resolved = await searchParams;
+
+    const [activeSemester, semesters, batches] = await Promise.all([
+        getActiveSemester(),
+        listSemesters(),
+        listBatches(),
+    ]);
+
+    const selectedSemesterId = resolved.semester ?? activeSemester?.id ?? 'ALL';
+    const selectedBatchId = resolved.batch ?? 'ALL';
+    const selectedSemesterObj = semesters.find((s) => s.id === selectedSemesterId);
+    const selectedBatchObj = batches.find((b) => b.id === selectedBatchId);
 
     const showAll = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
-    const records = showAll
+    const rawRecords = showAll
         ? await listRecentAttendanceHistory()
         : await listAttendanceHistoryForUser(user.id);
+
+    const records = rawRecords.filter((r) => {
+        if (selectedSemesterId !== 'ALL') {
+            const classSemId = r.session.class.semesterId;
+            if (classSemId) {
+                if (classSemId !== selectedSemesterId) return false;
+            } else if (selectedSemesterObj) {
+                const sDate = r.session.sessionDate;
+                if (sDate < selectedSemesterObj.startDate || sDate > selectedSemesterObj.endDate) {
+                    return false;
+                }
+            }
+        }
+        if (selectedBatchId !== 'ALL' && selectedBatchObj) {
+            const matchesClassBatch = r.session.class.batchId === selectedBatchId;
+            const matchesUserBatch =
+                r.user.batchId === selectedBatchId || r.user.batch === selectedBatchObj.code;
+            if (!matchesClassBatch && !matchesUserBatch) return false;
+        }
+        return true;
+    });
 
     const csvHeaders = [
         'Waktu Tercatat',
@@ -59,16 +103,24 @@ export default async function ClassesHistoryPage() {
                     </h1>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                         {showAll
-                            ? 'Menampilkan 100 catatan kehadiran terbaru seluruh anggota.'
+                            ? 'Menampilkan catatan kehadiran anggota lintas semester dan batch.'
                             : 'Daftar kehadiran Anda pada sesi pertemuan kelas ISC.'}
                     </p>
                 </div>
-                <ExportCsvButton
-                    filename={`riwayat-presensi-isc-${new Date().toISOString().slice(0, 10)}`}
-                    headers={csvHeaders}
-                    rows={csvRows}
-                    label="Ekspor Riwayat CSV"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <SemesterBatchFilter
+                        semesters={semesters}
+                        batches={batches}
+                        selectedSemesterId={selectedSemesterId}
+                        selectedBatchId={selectedBatchId}
+                    />
+                    <ExportCsvButton
+                        filename={`riwayat-presensi-isc-${new Date().toISOString().slice(0, 10)}`}
+                        headers={csvHeaders}
+                        rows={csvRows}
+                        label="Ekspor Riwayat CSV"
+                    />
+                </div>
             </div>
 
             {/* KPI Summary Row */}

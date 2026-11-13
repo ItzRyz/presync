@@ -20,16 +20,19 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type DivisionOption = { id: string; name: string };
+type BatchOption = { id: string; code: string; name: string };
 
 const dayItems = DAYS_OF_WEEK.map((day) => ({ value: day, label: DAY_LABELS[day] }));
 
 export function CreateClassDialog({
     divisions,
+    batches = [],
     triggerLabel = 'Buat Kelas',
     variant = 'default',
     size = 'default',
 }: {
     divisions: DivisionOption[];
+    batches?: BatchOption[];
     triggerLabel?: string;
     variant?: 'default' | 'outline' | 'secondary';
     size?: 'default' | 'sm' | 'lg';
@@ -37,6 +40,10 @@ export function CreateClassDialog({
     const [open, setOpen] = useState(false);
     const [state, formAction, isPending] = useActionState(createClassAction, null);
     const divisionItems = divisions.map((d) => ({ value: d.id, label: d.name }));
+    const batchItems = [
+        { value: '', label: 'Semua / Lintas Batch' },
+        ...batches.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` })),
+    ];
 
     useEffect(() => {
         if (!state) return;
@@ -120,6 +127,23 @@ export function CreateClassDialog({
                             <Input id="class-end" name="endTime" type="time" required />
                         </div>
                     </div>
+                    {batches.length > 0 && (
+                        <div className="grid gap-1.5">
+                            <Label>Batch (Opsional)</Label>
+                            <Select name="batchId" items={batchItems} defaultValue="">
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih batch (opsional)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {batchItems.map((item) => (
+                                        <SelectItem key={item.value || 'none'} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button type="submit" disabled={isPending}>
                             {isPending ? 'Menyimpan...' : 'Simpan'}

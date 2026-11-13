@@ -35,6 +35,7 @@ export const dayOfWeekEnum = pgEnum('day_of_week', [
   'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'
 ]);
 export const cashFlowTypeEnum = pgEnum('cash_flow_type', ['IN', 'OUT']);
+export const batchTypeEnum = pgEnum('batch_type', ['REGULAR', 'ICC']);
 
 
 // =========================================================
@@ -53,14 +54,52 @@ export const divisions = pgTable('divisions', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const semesters = pgTable(
+  'semesters',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    code: varchar('code', { length: 30 }).notNull().unique(),
+    name: varchar('name', { length: 120 }).notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date').notNull(),
+    isActive: boolean('is_active').default(false).notNull(),
+    isArchived: boolean('is_archived').default(false).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_semesters_is_active').on(table.isActive),
+    index('idx_semesters_dates').on(table.startDate, table.endDate),
+  ]
+);
+
 export const batches = pgTable('batches', {
   id: uuid('id').defaultRandom().primaryKey(),
   code: varchar('code', { length: 20 }).notNull().unique(),
   name: varchar('name', { length: 100 }).notNull(),
+  batchType: batchTypeEnum('batch_type').default('REGULAR').notNull(),
+  startDate: date('start_date'),
+  endDate: date('end_date'),
   description: text('description'),
   isActive: boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const batchSemesters = pgTable(
+  'batch_semesters',
+  {
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => batches.id, { onDelete: 'cascade' }),
+    semesterId: uuid('semester_id')
+      .notNull()
+      .references(() => semesters.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.batchId, table.semesterId] }),
+    index('idx_batch_semesters_semester').on(table.semesterId),
+  ]
+);
 
 
 // =========================================================
@@ -131,6 +170,8 @@ export const classes = pgTable(
     divisionId: uuid('division_id')
       .notNull()
       .references(() => divisions.id, { onDelete: 'restrict' }),
+    semesterId: uuid('semester_id').references(() => semesters.id, { onDelete: 'set null' }),
+    batchId: uuid('batch_id').references(() => batches.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 255 }).notNull(), // Contoh: "Kelas Rutin Fundamental React"
     description: text('description'),
     dayOfWeek: dayOfWeekEnum('day_of_week').notNull(),
@@ -142,6 +183,8 @@ export const classes = pgTable(
   },
   (table) => [
     index('idx_classes_division_id').on(table.divisionId),
+    index('idx_classes_semester_id').on(table.semesterId),
+    index('idx_classes_batch_id').on(table.batchId),
   ]
 );
 
@@ -197,6 +240,7 @@ export const cashTransactions = pgTable(
     recordedBy: uuid('recorded_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    semesterId: uuid('semester_id').references(() => semesters.id, { onDelete: 'set null' }),
     type: cashFlowTypeEnum('type').notNull(), // 'IN' atau 'OUT'
     category: varchar('category', { length: 100 }).notNull(),
     amount: integer('amount').notNull(),
@@ -209,6 +253,7 @@ export const cashTransactions = pgTable(
     index('idx_cash_tx_date').on(table.transactionDate),
     index('idx_cash_tx_type').on(table.type),
     index('idx_cash_tx_member').on(table.memberId),
+    index('idx_cash_tx_semester').on(table.semesterId),
   ]
 );
 
@@ -241,8 +286,26 @@ export const userRolesRelations = relations(userRoles, ({ one }) => ({
 
 export const classesRelations = relations(classes, ({ one, many }) => ({
   division: one(divisions, { fields: [classes.divisionId], references: [divisions.id] }),
+  semester: one(semesters, { fields: [classes.semesterId], references: [semesters.id] }),
+  batch: one(batches, { fields: [classes.batchId], references: [batches.id] }),
   sessions: many(classSessions),
   creator: one(users, { fields: [classes.createdBy], references: [users.id] }),
+}));
+
+export const semestersRelations = relations(semesters, ({ many }) => ({
+  classes: many(classes),
+  cashTransactions: many(cashTransactions),
+  batchSemesters: many(batchSemesters),
+}));
+
+export const batchesRelations = relations(batches, ({ many }) => ({
+  classes: many(classes),
+  batchSemesters: many(batchSemesters),
+}));
+
+export const batchSemestersRelations = relations(batchSemesters, ({ one }) => ({
+  batch: one(batches, { fields: [batchSemesters.batchId], references: [batches.id] }),
+  semester: one(semesters, { fields: [batchSemesters.semesterId], references: [semesters.id] }),
 }));
 
 export const classSessionsRelations = relations(classSessions, ({ one, many }) => ({
@@ -265,6 +328,10 @@ export const cashTransactionsRelations = relations(cashTransactions, ({ one }) =
     fields: [cashTransactions.recordedBy],
     references: [users.id],
     relationName: 'cashier_recorded_tx',
+  }),
+  semester: one(semesters, {
+    fields: [cashTransactions.semesterId],
+    references: [semesters.id],
   }),
 }));
 

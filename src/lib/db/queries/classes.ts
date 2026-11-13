@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 
 import { db } from "../client";
 import { attendances, classes, classSessions, divisions } from "../schema";
@@ -9,9 +9,21 @@ export async function listDivisions() {
     });
 }
 
-export async function listClassesWithDivision() {
+export async function listClassesWithDivision(filters?: {
+    semesterId?: string;
+    batchId?: string;
+}) {
+    const conditions = [];
+    if (filters?.semesterId && filters.semesterId !== "ALL") {
+        conditions.push(eq(classes.semesterId, filters.semesterId));
+    }
+    if (filters?.batchId && filters.batchId !== "ALL") {
+        conditions.push(eq(classes.batchId, filters.batchId));
+    }
+
     return db.query.classes.findMany({
-        with: { division: true },
+        where: conditions.length > 0 ? and(...conditions) : undefined,
+        with: { division: true, semester: true, batch: true },
         orderBy: [asc(classes.dayOfWeek), asc(classes.startTime)],
     });
 }

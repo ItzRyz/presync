@@ -3,19 +3,23 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../client";
 import { attendances } from "../schema";
 
-const HISTORY_LIMIT = 100;
+const HISTORY_LIMIT = 250;
 
 const historyRelations = {
     session: {
         columns: { topic: true, sessionDate: true },
         with: {
             class: {
-                columns: { name: true },
-                with: { division: { columns: { name: true } } },
+                columns: { name: true, semesterId: true, batchId: true },
+                with: {
+                    division: { columns: { name: true } },
+                    semester: { columns: { id: true, code: true, name: true } },
+                    batch: { columns: { id: true, code: true, name: true } },
+                },
             },
         },
     },
-    user: { columns: { fullName: true, barcodeId: true } },
+    user: { columns: { fullName: true, barcodeId: true, batch: true, batchId: true } },
 } as const;
 
 export async function listAttendanceHistoryForUser(userId: string) {

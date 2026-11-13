@@ -98,6 +98,9 @@ export type FinanceDashboardTransaction = {
     description: string;
     memberId: string | null;
     memberName: string | null;
+    memberBatch: string | null;
+    memberBatchId: string | null;
+    semesterId: string | null;
     transactionDate: string;
 };
 
@@ -114,6 +117,9 @@ export async function getFinanceDashboardData() {
                 description: cashTransactions.description,
                 memberId: cashTransactions.memberId,
                 memberName: users.fullName,
+                memberBatch: users.batch,
+                memberBatchId: users.batchId,
+                semesterId: cashTransactions.semesterId,
                 transactionDate: cashTransactions.transactionDate,
             })
             .from(cashTransactions)
@@ -138,6 +144,9 @@ export async function getFinanceDashboardData() {
         description: row.description,
         memberId: row.memberId,
         memberName: row.memberName,
+        memberBatch: row.memberBatch,
+        memberBatchId: row.memberBatchId,
+        semesterId: row.semesterId,
         transactionDate: new Date(row.transactionDate).toISOString(),
     }));
 

@@ -6,3 +6,4 @@ export * from "./admin";
 export * from "./permissions";
 export * from "./dashboard";
 export * from "./audit";
+export * from "./semesters";

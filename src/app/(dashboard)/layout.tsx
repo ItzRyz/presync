@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getAllowedMenuKeysForUser, getCurrentUserWithRoles } from '@/lib/rbac';
+import { getActiveSemester } from '@/lib/db/queries/semesters';
 import { AppTopbar } from '@/components/layout/app-topbar';
 
 export const instant = false;
@@ -11,7 +12,10 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
 
-    const allowedMenus = await getAllowedMenuKeysForUser(user.id, user.roles);
+    const [allowedMenus, activeSemester] = await Promise.all([
+        getAllowedMenuKeysForUser(user.id, user.roles),
+        getActiveSemester(),
+    ]);
 
     return (
         <div className="min-h-screen bg-background ambient-canvas p-2 sm:p-4 lg:p-6">
@@ -25,6 +29,7 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
                         roles: user.roles,
                         allowedMenus,
                     }}
+                    activeSemesterName={activeSemester?.name ?? null}
                 />
                 <main className="flex-1 w-full px-4 py-6 sm:px-6 lg:px-8">
                     {children}

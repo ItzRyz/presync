@@ -7,6 +7,7 @@ import { db } from '@/lib/db';
 import { cashTransactions } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { getActiveSemester } from '@/lib/db/queries/semesters';
 import { recordCashTransactionSchema } from '@/lib/validation/finance.schema';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
@@ -36,6 +37,7 @@ export async function recordCashTransactionAction(
         }
 
         const { type, memberId, category, amount, description } = parsed.data;
+        const activeSemester = await getActiveSemester();
 
         await db.transaction(async (tx) => {
             // Serialisasi penuh seluruh mutasi kas, termasuk saat tabel masih kosong.
@@ -60,6 +62,7 @@ export async function recordCashTransactionAction(
             await tx.insert(cashTransactions).values({
                 memberId: type === 'IN' ? (memberId ?? null) : null,
                 recordedBy: operator.id,
+                semesterId: activeSemester?.id ?? null,
                 type,
                 category,
                 amount,
@@ -130,6 +133,8 @@ export async function recordBatchDuesAction(input: {
             return { success: false, message: 'Keterangan transaksi minimal 3 karakter.' };
         }
 
+        const activeSemester = await getActiveSemester();
+
         await db.transaction(async (tx) => {
             await tx.execute(sql`SELECT pg_advisory_xact_lock(${LEDGER_ADVISORY_LOCK_KEY})`);
 
@@ -150,6 +155,7 @@ export async function recordBatchDuesAction(input: {
                 await tx.insert(cashTransactions).values({
                     memberId,
                     recordedBy: operator.id,
+                    semesterId: activeSemester?.id ?? null,
                     type: 'IN',
                     category: input.category || 'Iuran Kas Rutin',
                     amount: input.amount,

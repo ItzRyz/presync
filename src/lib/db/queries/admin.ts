@@ -4,12 +4,14 @@ import {
     appMenus,
     attendances,
     batches,
+    batchSemesters,
     cashTransactions,
     classes,
     classSessions,
     divisions,
     roleMenuPermissions,
     roles,
+    semesters,
     userMenuPermissions,
     userRoles,
     users,
@@ -308,10 +310,10 @@ export async function listAdminCashTransactionsRecent(limit = 100) {
 }
 
 const DEFAULT_BATCH_DEFS = [
-    { code: '01', name: 'Batch 01', description: 'Angkatan awal / default sistem' },
-    { code: '03', name: 'Batch 03', description: 'Angkatan reguler 03' },
-    { code: '3.5', name: 'Batch 3.5', description: 'Sub-batch 3.5' },
-    { code: '03-ICC', name: 'Batch 03-ICC', description: 'Angkatan 03 kelas ICC' },
+    { code: '01', name: 'Batch 01', batchType: 'REGULAR' as const, description: 'Angkatan awal / default sistem (1,5 semester)' },
+    { code: '03', name: 'Batch 03', batchType: 'REGULAR' as const, description: 'Angkatan reguler 03 (1,5 semester)' },
+    { code: '3.5', name: 'Batch 3.5', batchType: 'ICC' as const, description: 'Sub-batch 3.5 (2 bulan)' },
+    { code: '03-ICC', name: 'Batch 03-ICC', batchType: 'ICC' as const, description: 'Angkatan 03 kelas ICC (2 bulan)' },
 ];
 
 export async function ensureDefaultBatches() {
@@ -332,6 +334,7 @@ export async function listBatches() {
             id: batches.id,
             code: batches.code,
             name: batches.name,
+            batchType: batches.batchType,
             isActive: batches.isActive,
         })
         .from(batches)
@@ -340,19 +343,45 @@ export async function listBatches() {
 
 export async function listBatchesWithStats() {
     await ensureDefaultBatches();
-    return db
-        .select({
-            id: batches.id,
-            code: batches.code,
-            name: batches.name,
-            description: batches.description,
-            isActive: batches.isActive,
-            createdAt: batches.createdAt,
-            memberCount: sql<number>`count(${users.id})::int`,
-        })
-        .from(batches)
-        .leftJoin(users, eq(batches.code, users.batch))
-        .groupBy(batches.id)
-        .orderBy(asc(batches.code));
+    const [batchRows, pivotRows] = await Promise.all([
+        db
+            .select({
+                id: batches.id,
+                code: batches.code,
+                name: batches.name,
+                batchType: batches.batchType,
+                startDate: batches.startDate,
+                endDate: batches.endDate,
+                description: batches.description,
+                isActive: batches.isActive,
+                createdAt: batches.createdAt,
+                memberCount: sql<number>`count(${users.id})::int`,
+            })
+            .from(batches)
+            .leftJoin(users, eq(batches.code, users.batch))
+            .groupBy(batches.id)
+            .orderBy(asc(batches.code)),
+        db
+            .select({
+                batchId: batchSemesters.batchId,
+                semesterId: semesters.id,
+                semesterName: semesters.name,
+                semesterCode: semesters.code,
+            })
+            .from(batchSemesters)
+            .innerJoin(semesters, eq(batchSemesters.semesterId, semesters.id)),
+    ]);
+
+    const semMap = new Map<string, { id: string; code: string; name: string }[]>();
+    for (const row of pivotRows) {
+        const list = semMap.get(row.batchId) ?? [];
+        list.push({ id: row.semesterId, code: row.semesterCode, name: row.semesterName });
+        semMap.set(row.batchId, list);
+    }
+
+    return batchRows.map((b) => ({
+        ...b,
+        linkedSemesters: semMap.get(b.id) ?? [],
+    }));
 }
 

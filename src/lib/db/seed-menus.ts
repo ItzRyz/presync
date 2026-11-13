@@ -133,6 +133,14 @@ export const DEFAULT_APP_MENUS: DefaultMenuDef[] = [
         defaultRoles: ['ADMIN'],
     },
     {
+        key: 'admin.semesters',
+        label: 'Master Semester',
+        href: '/admin/semesters',
+        groupKey: 'admin',
+        sortOrder: 44,
+        defaultRoles: ['ADMIN'],
+    },
+    {
         key: 'admin.permissions',
         label: 'Hak Akses Menu',
         href: '/admin/permissions',

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
+import { getActiveSemester } from '@/lib/db/queries/semesters';
 import { MemberCard } from '@/components/attendance/member-card';
 import { ProfileClient } from '@/components/profile/profile-client';
 import { Badge } from '@/components/ui/badge';
@@ -10,7 +11,10 @@ export const instant = false;
 
 export default async function ProfilePage() {
     await connection();
-    const user = await getCurrentUserWithRoles();
+    const [user, activeSemester] = await Promise.all([
+        getCurrentUserWithRoles(),
+        getActiveSemester(),
+    ]);
     if (!user) redirect('/login');
 
     return (
@@ -57,7 +61,7 @@ export default async function ProfilePage() {
                                 Masa Berlaku Kredensial
                             </span>
                             <p className="mt-0.5 font-mono text-xs font-semibold text-foreground">
-                                Semester Ganjil 2026/2027
+                                {activeSemester?.name ? `Semester ${activeSemester.name}` : 'Periode Aktif'}
                             </p>
                         </div>
 

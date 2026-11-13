@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
     Building2,
+    CalendarRange,
     History,
     KeyRound,
     Layers,
@@ -42,6 +43,7 @@ const ADMIN_GROUPS: AdminNavGroup[] = [
             { href: '/admin/permissions', label: 'Hak Akses Menu', icon: KeyRound },
             { href: '/admin/divisions', label: 'Master Divisi', icon: Building2 },
             { href: '/admin/batches', label: 'Master Batch', icon: Layers },
+            { href: '/admin/semesters', label: 'Master Semester', icon: CalendarRange },
         ],
     },
     {

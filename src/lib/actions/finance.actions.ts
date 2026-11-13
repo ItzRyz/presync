@@ -68,9 +68,11 @@ export async function recordCashTransactionAction(
             });
         });
 
+        revalidatePath('/finance');
         revalidatePath('/finance/dues');
         revalidatePath('/finance/transactions');
         revalidatePath('/finance/ledger');
+        revalidatePath('/dashboard');
 
         return {
             success: true,
@@ -84,6 +86,77 @@ export async function recordCashTransactionAction(
         return {
             success: false,
             message: error instanceof Error ? error.message : 'Gagal mencatat transaksi kas.',
+        };
+    }
+}
+
+export async function recordBatchDuesAction(input: {
+    memberIds: string[];
+    category: string;
+    amount: number;
+    description: string;
+}): Promise<ActionResponse> {
+    try {
+        const operator = await requireRoles(FINANCE_ROLES);
+
+        const uniqueMemberIds = Array.from(new Set(input.memberIds)).filter(Boolean);
+        if (uniqueMemberIds.length === 0) {
+            return { success: false, message: 'Pilih minimal satu anggota untuk input massal.' };
+        }
+        if (!Number.isInteger(input.amount) || input.amount <= 0) {
+            return { success: false, message: 'Nominal iuran harus bilangan bulat positif.' };
+        }
+        const description = input.description.trim();
+        if (description.length < 3) {
+            return { success: false, message: 'Keterangan transaksi minimal 3 karakter.' };
+        }
+
+        await db.transaction(async (tx) => {
+            await tx.execute(sql`SELECT pg_advisory_xact_lock(${LEDGER_ADVISORY_LOCK_KEY})`);
+
+            const [latestTx] = await tx
+                .select({ balanceAfter: cashTransactions.balanceAfter })
+                .from(cashTransactions)
+                .orderBy(desc(cashTransactions.transactionDate), desc(cashTransactions.id))
+                .limit(1)
+                .for('update');
+
+            let runningBalance = latestTx ? latestTx.balanceAfter : 0;
+
+            for (const memberId of uniqueMemberIds) {
+                const balanceBefore = runningBalance;
+                const balanceAfter = balanceBefore + input.amount;
+                runningBalance = balanceAfter;
+
+                await tx.insert(cashTransactions).values({
+                    memberId,
+                    recordedBy: operator.id,
+                    type: 'IN',
+                    category: input.category || 'Iuran Kas Rutin',
+                    amount: input.amount,
+                    balanceBefore,
+                    balanceAfter,
+                    description,
+                });
+            }
+        });
+
+        revalidatePath('/finance');
+        revalidatePath('/finance/dues');
+        revalidatePath('/finance/transactions');
+        revalidatePath('/finance/ledger');
+        revalidatePath('/dashboard');
+
+        const totalAmount = input.amount * uniqueMemberIds.length;
+        return {
+            success: true,
+            message: `Berhasil mencatat ${uniqueMemberIds.length} iuran anggota (Total +Rp ${totalAmount.toLocaleString('id-ID')}).`,
+        };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Gagal mencatat iuran massal.',
         };
     }
 }

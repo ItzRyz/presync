@@ -419,11 +419,7 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                             <DropdownMenuSeparator />
                             <DropdownMenuItem render={<Link href="/profile" />}>
                                 <UserCog className="size-4 mr-2 text-muted-foreground" />
-                                <span>Profil &amp; Keamanan</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem render={<Link href="/dashboard" />}>
-                                <IdCard className="size-4 mr-2 text-muted-foreground" />
-                                <span>Kartu Anggota</span>
+                                <span>Profil</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <form action={logoutAction} className="w-full">

@@ -24,7 +24,6 @@ import {
 } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
-import { MemberCard } from '@/components/attendance/member-card';
 import { ActivityBarChart } from '@/components/dashboard/activity-bar-chart';
 import { GaugeMetric } from '@/components/dashboard/gauge-metric';
 import { Badge } from '@/components/ui/badge';
@@ -302,45 +301,57 @@ export default async function DashboardPage() {
 
                 {/* Right Column (4 / 12) */}
                 <div className="grid gap-6 lg:col-span-4">
-                    {/* Formation Status / Digital Member Card (matching reference right top card) */}
+                    {/* Active Classes Summary Card */}
                     <Card className="rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs p-5">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                                    Status Keanggotaan
+                                    Kelas Aktif ISC
                                 </h3>
-                                <p className="text-xs text-muted-foreground">Aktif & Terverifikasi</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Jadwal kelas rutin &amp; akses presensi sesi
+                                </p>
                             </div>
-                            <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <ArrowUpRight className="size-3.5" />
-                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 rounded-full px-2.5 text-xs gap-1"
+                                render={<Link href="/classes" />}
+                            >
+                                <span>Semua</span>
+                                <ArrowUpRight className="size-3" />
+                            </Button>
                         </div>
 
-                        {/* Progress Bar (matching purple progress bar in reference) */}
-                        <div className="mt-4">
-                            <div className="h-3 w-full rounded-full bg-primary/20 overflow-hidden p-0.5">
-                                <div className="h-full w-4/5 rounded-full bg-linear-to-r from-primary to-primary/80 shadow-xs" />
-                            </div>
-                        </div>
-
-                        <div className="mt-4 border-t border-border/60 pt-3">
-                            <span className="block text-[11px] text-muted-foreground">
-                                Masa Berlaku Kredensial
-                            </span>
-                            <p className="font-mono text-xs font-semibold text-foreground mt-0.5">
-                                Semester Ganjil 2026/2027
-                            </p>
-                        </div>
-
-                        {/* Member Card Preview */}
-                        <div className="mt-4">
-                            <MemberCard
-                                fullName={user.fullName}
-                                email={user.email}
-                                barcodeId={user.barcodeId}
-                                divisionName={user.division?.name ?? null}
-                                roles={user.roles}
-                            />
+                        <div className="mt-4 divide-y divide-border/60">
+                            {activeClasses.filter((c) => c.isActive).length === 0 ? (
+                                <p className="py-4 text-center text-xs text-muted-foreground">
+                                    Belum ada kelas aktif terdaftar.
+                                </p>
+                            ) : (
+                                activeClasses
+                                    .filter((c) => c.isActive)
+                                    .slice(0, 5)
+                                    .map((cls) => (
+                                        <Link
+                                            key={cls.id}
+                                            href={`/classes/${cls.id}`}
+                                            className="flex items-center justify-between gap-2 py-2.5 text-xs transition-colors hover:text-primary"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium text-foreground">
+                                                    {cls.name}
+                                                </p>
+                                                <p className="truncate text-[11px] text-muted-foreground">
+                                                    {cls.division?.name ?? 'Umum'} &bull; {cls.startTime.slice(0, 5)}–{cls.endTime.slice(0, 5)}
+                                                </p>
+                                            </div>
+                                            <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                                                {cls.dayOfWeek}
+                                            </Badge>
+                                        </Link>
+                                    ))
+                            )}
                         </div>
                     </Card>
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import {
     ArrowUpRight,
     CalendarDays,
@@ -40,6 +41,7 @@ const timeFormatter = new Intl.DateTimeFormat('id-ID', {
 });
 
 export default async function DashboardPage() {
+    await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
 

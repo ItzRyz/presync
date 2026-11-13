@@ -45,8 +45,8 @@ export const divisions = pgTable('divisions', {
   code: varchar('code', { length: 20 }).notNull().unique(),
   // Kode 2 digit untuk disisipkan ke barcode_id (contoh: '01' pada ISC2601009)
   prefixCode: varchar('prefix_code', { length: 2 }).notNull().unique(),
-  // Nama resmi divisi sesuai batasan: Web Development, UI/UX, Machine Learning
-  name: divisionNameEnum('name').notNull().unique(),
+  // Nama resmi divisi (e.g. Web Development, UI/UX, Machine Learning, dll.)
+  name: varchar('name', { length: 100 }).notNull().unique(),
   description: text('description'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

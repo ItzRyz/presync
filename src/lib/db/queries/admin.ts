@@ -1,0 +1,235 @@
+import { asc, desc, eq, sql } from 'drizzle-orm';
+import { db } from '../client';
+import {
+    attendances,
+    cashTransactions,
+    classes,
+    classSessions,
+    divisions,
+    roles,
+    userRoles,
+    users,
+} from '../schema';
+
+export async function getAdminOverviewStats() {
+    const [
+        userCounts,
+        roleCountRows,
+        divisionCountRows,
+        classCountRows,
+        sessionCountRows,
+        cashSummaryRows,
+        divisionStatsRows,
+        recentUsersRows,
+    ] = await Promise.all([
+        db
+            .select({
+                total: sql<number>`count(*)::int`,
+                active: sql<number>`count(*) filter (where ${users.isActive} = true)::int`,
+            })
+            .from(users),
+        db.select({ total: sql<number>`count(*)::int` }).from(roles),
+        db.select({ total: sql<number>`count(*)::int` }).from(divisions),
+        db
+            .select({
+                total: sql<number>`count(*)::int`,
+                active: sql<number>`count(*) filter (where ${classes.isActive} = true)::int`,
+            })
+            .from(classes),
+        db
+            .select({
+                total: sql<number>`count(*)::int`,
+                open: sql<number>`count(*) filter (where ${classSessions.isOpen} = true)::int`,
+            })
+            .from(classSessions),
+        db
+            .select({
+                totalTx: sql<number>`count(*)::int`,
+                totalIn: sql<number>`coalesce(sum(case when ${cashTransactions.type} = 'IN' then ${cashTransactions.amount} else 0 end), 0)::int`,
+                totalOut: sql<number>`coalesce(sum(case when ${cashTransactions.type} = 'OUT' then ${cashTransactions.amount} else 0 end), 0)::int`,
+            })
+            .from(cashTransactions),
+        db
+            .select({
+                id: divisions.id,
+                code: divisions.code,
+                name: divisions.name,
+                prefixCode: divisions.prefixCode,
+                memberCount: sql<number>`count(${users.id})::int`,
+            })
+            .from(divisions)
+            .leftJoin(users, eq(divisions.id, users.divisionId))
+            .groupBy(divisions.id)
+            .orderBy(asc(divisions.prefixCode)),
+        db
+            .select({
+                id: users.id,
+                fullName: users.fullName,
+                email: users.email,
+                barcodeId: users.barcodeId,
+                isActive: users.isActive,
+                createdAt: users.createdAt,
+                divisionName: divisions.name,
+            })
+            .from(users)
+            .leftJoin(divisions, eq(users.divisionId, divisions.id))
+            .orderBy(desc(users.createdAt))
+            .limit(6),
+    ]);
+
+    const u = userCounts[0] ?? { total: 0, active: 0 };
+    const c = classCountRows[0] ?? { total: 0, active: 0 };
+    const s = sessionCountRows[0] ?? { total: 0, open: 0 };
+    const tx = cashSummaryRows[0] ?? { totalTx: 0, totalIn: 0, totalOut: 0 };
+
+    return {
+        usersTotal: u.total,
+        usersActive: u.active,
+        rolesTotal: roleCountRows[0]?.total ?? 0,
+        divisionsTotal: divisionCountRows[0]?.total ?? 0,
+        classesTotal: c.total,
+        classesActive: c.active,
+        sessionsTotal: s.total,
+        sessionsOpen: s.open,
+        cashTxTotal: tx.totalTx,
+        cashBalance: tx.totalIn - tx.totalOut,
+        divisionDistribution: divisionStatsRows,
+        recentUsers: recentUsersRows,
+    };
+}
+
+export async function listRolesWithUsageCount() {
+    const rows = await db
+        .select({
+            id: roles.id,
+            code: roles.code,
+            name: roles.name,
+            description: roles.description,
+            userCount: sql<number>`count(${userRoles.userId})::int`,
+        })
+        .from(roles)
+        .leftJoin(userRoles, eq(roles.id, userRoles.roleId))
+        .groupBy(roles.id)
+        .orderBy(asc(roles.code));
+
+    return rows;
+}
+
+export async function listDivisionsWithStats() {
+    const userCounts = await db
+        .select({
+            divisionId: users.divisionId,
+            count: sql<number>`count(*)::int`,
+        })
+        .from(users)
+        .groupBy(users.divisionId);
+
+    const classCounts = await db
+        .select({
+            divisionId: classes.divisionId,
+            count: sql<number>`count(*)::int`,
+        })
+        .from(classes)
+        .groupBy(classes.divisionId);
+
+    const divRows = await db.select().from(divisions).orderBy(asc(divisions.prefixCode));
+
+    const userMap = new Map(userCounts.map((r) => [r.divisionId, r.count]));
+    const classMap = new Map(classCounts.map((r) => [r.divisionId, r.count]));
+
+    return divRows.map((d) => ({
+        id: d.id,
+        code: d.code,
+        prefixCode: d.prefixCode,
+        name: d.name,
+        description: d.description,
+        createdAt: d.createdAt,
+        userCount: userMap.get(d.id) ?? 0,
+        classCount: classMap.get(d.id) ?? 0,
+    }));
+}
+
+export async function listAdminClassesWithStats() {
+    const rows = await db
+        .select({
+            id: classes.id,
+            name: classes.name,
+            description: classes.description,
+            dayOfWeek: classes.dayOfWeek,
+            startTime: classes.startTime,
+            endTime: classes.endTime,
+            isActive: classes.isActive,
+            divisionId: classes.divisionId,
+            divisionName: divisions.name,
+            sessionCount: sql<number>`count(${classSessions.id})::int`,
+        })
+        .from(classes)
+        .leftJoin(divisions, eq(classes.divisionId, divisions.id))
+        .leftJoin(classSessions, eq(classes.id, classSessions.classId))
+        .groupBy(classes.id, divisions.id)
+        .orderBy(asc(classes.name));
+
+    return rows;
+}
+
+export async function listAdminSessionsRecent(limit = 60) {
+    return db
+        .select({
+            id: classSessions.id,
+            topic: classSessions.topic,
+            sessionDate: classSessions.sessionDate,
+            isOpen: classSessions.isOpen,
+            classId: classSessions.classId,
+            className: classes.name,
+            divisionName: divisions.name,
+            attendanceCount: sql<number>`count(${attendances.id})::int`,
+        })
+        .from(classSessions)
+        .leftJoin(classes, eq(classSessions.classId, classes.id))
+        .leftJoin(divisions, eq(classes.divisionId, divisions.id))
+        .leftJoin(attendances, eq(classSessions.id, attendances.sessionId))
+        .groupBy(classSessions.id, classes.id, divisions.id)
+        .orderBy(desc(classSessions.sessionDate), desc(classSessions.createdAt))
+        .limit(limit);
+}
+
+export async function listAdminAttendancesRecent(limit = 100) {
+    return db
+        .select({
+            id: attendances.id,
+            status: attendances.status,
+            scanMethod: attendances.scanMethod,
+            scannedAt: attendances.scannedAt,
+            userName: users.fullName,
+            userBarcodeId: users.barcodeId,
+            sessionTopic: classSessions.topic,
+            sessionDate: classSessions.sessionDate,
+            className: classes.name,
+        })
+        .from(attendances)
+        .innerJoin(users, eq(attendances.userId, users.id))
+        .innerJoin(classSessions, eq(attendances.sessionId, classSessions.id))
+        .innerJoin(classes, eq(classSessions.classId, classes.id))
+        .orderBy(desc(attendances.scannedAt))
+        .limit(limit);
+}
+
+export async function listAdminCashTransactionsRecent(limit = 100) {
+    return db
+        .select({
+            id: cashTransactions.id,
+            type: cashTransactions.type,
+            category: cashTransactions.category,
+            amount: cashTransactions.amount,
+            balanceBefore: cashTransactions.balanceBefore,
+            balanceAfter: cashTransactions.balanceAfter,
+            description: cashTransactions.description,
+            transactionDate: cashTransactions.transactionDate,
+            memberName: users.fullName,
+        })
+        .from(cashTransactions)
+        .leftJoin(users, eq(cashTransactions.memberId, users.id))
+        .orderBy(desc(cashTransactions.transactionDate))
+        .limit(limit);
+}
+

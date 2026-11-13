@@ -206,12 +206,12 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                                             Administrasi
                                         </div>
                                         <Link
-                                            href="/admin/users"
+                                            href="/admin"
                                             onClick={() => setMobileOpen(false)}
                                             className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                                         >
                                             <ShieldCheck className="size-4" />
-                                            Manajemen Pengguna
+                                            Console Admin
                                         </Link>
                                     </>
                                 )}
@@ -346,7 +346,7 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                     {/* Admin Tab (Admin Only) */}
                     {isAdmin && (
                         <Link
-                            href="/admin/users"
+                            href="/admin"
                             className={cn(
                                 'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
                                 isAdminActive

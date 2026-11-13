@@ -53,3 +53,58 @@ export const bulkImportUserItemSchema = z.object({
 });
 
 export type BulkImportUserItem = z.infer<typeof bulkImportUserItemSchema>;
+
+export const createDivisionSchema = z.object({
+    code: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .min(2, { message: 'Kode divisi minimal 2 karakter' })
+        .max(20)
+        .regex(/^[A-Z0-9_]+$/, { message: 'Kode divisi hanya huruf kapital, angka, atau underscore' }),
+    prefixCode: z
+        .string()
+        .trim()
+        .regex(/^\d{2}$/, { message: 'Prefix barcode harus tepat 2 digit angka (contoh: 04)' }),
+    name: z.string().trim().min(2, { message: 'Nama divisi minimal 2 karakter' }).max(100),
+    description: z.string().max(500).optional(),
+});
+
+export const updateDivisionSchema = z.object({
+    divisionId: z.string().uuid({ message: 'ID divisi tidak valid' }),
+    prefixCode: z
+        .string()
+        .trim()
+        .regex(/^\d{2}$/, { message: 'Prefix barcode harus tepat 2 digit angka' }),
+    name: z.string().trim().min(2, { message: 'Nama divisi minimal 2 karakter' }).max(100),
+    description: z.string().max(500).optional(),
+});
+
+export const deleteDivisionSchema = z.object({
+    divisionId: z.string().uuid({ message: 'ID divisi tidak valid' }),
+});
+
+export const updateAttendanceStatusAdminSchema = z.object({
+    attendanceId: z.string().uuid({ message: 'ID presensi tidak valid' }),
+    status: z.enum(['PRESENT', 'LATE', 'EXCUSED'], { message: 'Status presensi tidak valid' }),
+});
+
+export const deleteAttendanceAdminSchema = z.object({
+    attendanceId: z.string().uuid({ message: 'ID presensi tidak valid' }),
+});
+
+export const deleteClassAdminSchema = z.object({
+    classId: z.string().uuid({ message: 'ID kelas tidak valid' }),
+});
+
+export const deleteSessionAdminSchema = z.object({
+    sessionId: z.string().uuid({ message: 'ID sesi tidak valid' }),
+});
+
+export const deleteCashTransactionAdminSchema = z.object({
+    transactionId: z.string().uuid({ message: 'ID transaksi kas tidak valid' }),
+});
+
+export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
+export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
+export type UpdateAttendanceStatusAdminInput = z.infer<typeof updateAttendanceStatusAdminSchema>;

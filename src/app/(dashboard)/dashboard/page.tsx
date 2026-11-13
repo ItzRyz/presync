@@ -17,6 +17,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import {
+    getDashboardMonthlyTrends,
     getGeneralLedgerSummary,
     listClassesWithDivision,
     listRecentAttendanceHistory,
@@ -48,10 +49,11 @@ export default async function DashboardPage() {
     const canScan = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const canManageCash = hasAnyRole(user.roles, ['ADMIN', 'TREASURER']);
 
-    const [ledgerSummary, recentAttendances, activeClasses] = await Promise.all([
+    const [ledgerSummary, recentAttendances, activeClasses, activityTrends] = await Promise.all([
         getGeneralLedgerSummary(),
         listRecentAttendanceHistory(),
         listClassesWithDivision(),
+        getDashboardMonthlyTrends(12),
     ]);
 
     const { currentBalance, totalIn, totalOut, recentEntries } = ledgerSummary;
@@ -222,6 +224,9 @@ export default async function DashboardPage() {
                         totalIn={totalIn}
                         totalOut={totalOut}
                         balance={currentBalance}
+                        trends={activityTrends.months}
+                        cashInMomPct={activityTrends.cashInMomPct}
+                        cashOutMomPct={activityTrends.cashOutMomPct}
                     />
 
                     {/* Recent Activity Table (matching "Recent emails" in reference) */}

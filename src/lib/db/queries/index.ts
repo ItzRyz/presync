@@ -4,3 +4,4 @@ export * from "./attendance";
 export * from "./finance";
 export * from "./admin";
 export * from "./permissions";
+export * from "./dashboard";

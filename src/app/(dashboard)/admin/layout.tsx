@@ -9,7 +9,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
-    if (!hasAnyRole(user.roles, ['ADMIN'])) redirect('/dashboard');
+    if (!hasAnyRole(user.roles, ['ADMIN'])) redirect('/forbidden');
 
     return (
         <div className="grid gap-6">

@@ -1,7 +1,6 @@
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { listOpenSessions } from '@/lib/db/queries';
-import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
+import { requireMenuAccess } from '@/lib/rbac';
 import { ScanStation } from '@/components/attendance/scan-station';
 
 export const instant = false;
@@ -12,9 +11,7 @@ export default async function ClassesScanPage({
     searchParams: Promise<{ sessionId?: string }>;
 }) {
     await connection();
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
-    if (!hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER'])) redirect('/classes');
+    await requireMenuAccess('classes.scan');
 
     const { sessionId } = await searchParams;
     const sessions = await listOpenSessions();

@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { getGeneralLedgerSummary } from '@/lib/db/queries';
-import { getCurrentUserWithRoles } from '@/lib/rbac';
+import { requireMenuAccess } from '@/lib/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,8 +16,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
 });
 
 export default async function FinanceLedgerPage() {
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
+    await connection();
+    await requireMenuAccess('finance.ledger');
 
     const { totalIn, totalOut, currentBalance, monthlyRecap, recentEntries } =
         await getGeneralLedgerSummary();

@@ -28,6 +28,7 @@ export const divisionNameEnum = pgEnum('division_name', [
 ]);
 
 export const scanMethodEnum = pgEnum('scan_method', ['QR_CODE', 'BARCODE_128', 'MANUAL']);
+export const menuOverrideEffectEnum = pgEnum('menu_override_effect', ['ALLOW', 'DENY']);
 export const attendanceStatusEnum = pgEnum('attendance_status', ['PRESENT', 'LATE', 'EXCUSED']);
 export const dayOfWeekEnum = pgEnum('day_of_week', [
   'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'
@@ -253,3 +254,56 @@ export const cashTransactionsRelations = relations(cashTransactions, ({ one }) =
     relationName: 'cashier_recorded_tx',
   }),
 }));
+
+// =========================================================
+// 7. ADVANCED RBAC (DYNAMIC MENUS, ROLE & USER PERMISSIONS)
+// =========================================================
+
+export const appMenus = pgTable(
+  'app_menus',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    key: varchar('key', { length: 100 }).notNull().unique(),
+    label: varchar('label', { length: 100 }).notNull(),
+    href: varchar('href', { length: 200 }).notNull(),
+    groupKey: varchar('group_key', { length: 50 }).notNull().default('main'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_app_menus_group_order').on(table.groupKey, table.sortOrder)]
+);
+
+export const roleMenuPermissions = pgTable(
+  'role_menu_permissions',
+  {
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'cascade' }),
+    menuId: uuid('menu_id')
+      .notNull()
+      .references(() => appMenus.id, { onDelete: 'cascade' }),
+    canAccess: boolean('can_access').notNull().default(true),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roleId, table.menuId] }),
+    index('idx_role_menu_permissions_role').on(table.roleId),
+  ]
+);
+
+export const userMenuPermissions = pgTable(
+  'user_menu_permissions',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    menuId: uuid('menu_id')
+      .notNull()
+      .references(() => appMenus.id, { onDelete: 'cascade' }),
+    effect: menuOverrideEffectEnum('effect').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.menuId] }),
+    index('idx_user_menu_permissions_user').on(table.userId),
+  ]
+);

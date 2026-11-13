@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { CalendarDays, CheckCircle2, Layers, Radio, ScanLine } from 'lucide-react';
 import { listClassesWithDivision, listDivisions, listOpenSessions } from '@/lib/db/queries';
-import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
+import { getCurrentUserWithRoles, hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
 import { CreateClassDialog } from '@/components/classes/create-class-dialog';
 import { EditClassDialog } from '@/components/classes/edit-class-dialog';
@@ -19,8 +19,7 @@ const formatTime = (value: string) => value.slice(0, 5);
 
 export default async function ClassesPage() {
     await connection();
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
+    const user = await requireMenuAccess('classes.list');
 
     const canManage = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const [classList, divisionList, openSessions] = await Promise.all([

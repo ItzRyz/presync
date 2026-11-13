@@ -5,17 +5,21 @@ import { usePathname } from 'next/navigation';
 import { CalendarDays, History, ScanLine } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function ClassesSubnav({ canManage }: { canManage: boolean }) {
+export function ClassesSubnav({ allowedMenus }: { allowedMenus: string[] }) {
     const pathname = usePathname();
 
     const navItems = [
-        {
-            href: '/classes',
-            label: 'Jadwal Kelas',
-            icon: CalendarDays,
-            exact: true,
-        },
-        ...(canManage
+        ...(allowedMenus.includes('classes.list')
+            ? [
+                  {
+                      href: '/classes',
+                      label: 'Jadwal Kelas',
+                      icon: CalendarDays,
+                      exact: true,
+                  },
+              ]
+            : []),
+        ...(allowedMenus.includes('classes.scan')
             ? [
                   {
                       href: '/classes/scan',
@@ -25,12 +29,16 @@ export function ClassesSubnav({ canManage }: { canManage: boolean }) {
                   },
               ]
             : []),
-        {
-            href: '/classes/history',
-            label: 'Riwayat Presensi',
-            icon: History,
-            exact: false,
-        },
+        ...(allowedMenus.includes('classes.history')
+            ? [
+                  {
+                      href: '/classes/history',
+                      label: 'Riwayat Presensi',
+                      icon: History,
+                      exact: false,
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -73,4 +81,3 @@ export function ClassesSubnav({ canManage }: { canManage: boolean }) {
         </div>
     );
 }
-

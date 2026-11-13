@@ -1,8 +1,7 @@
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { CheckCircle2, Clock, History } from 'lucide-react';
 import { listAttendanceHistoryForUser, listRecentAttendanceHistory } from '@/lib/db/queries';
-import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
+import { hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -21,8 +20,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
 
 export default async function ClassesHistoryPage() {
     await connection();
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
+    const user = await requireMenuAccess('classes.history');
 
     const showAll = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const records = showAll

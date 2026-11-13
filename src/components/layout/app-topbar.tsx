@@ -52,15 +52,29 @@ type TopbarUser = {
     barcodeId: string;
     divisionName: string | null;
     roles: RoleCode[];
+    allowedMenus?: string[];
 };
 
 export function AppTopbar({ user }: { user: TopbarUser }) {
     const pathname = usePathname();
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    const isAdmin = hasRole(user.roles, ['ADMIN']);
-    const canScan = hasRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
-    const canManageFinance = hasRole(user.roles, ['ADMIN', 'TREASURER']);
+    const hasMenu = (key: string, fallback: boolean) =>
+        user.allowedMenus ? user.allowedMenus.includes(key) : fallback;
+
+    const canDashboard = hasMenu('dashboard', true);
+    const canClassesList = hasMenu('classes.list', true);
+    const canScan = hasMenu('classes.scan', hasRole(user.roles, ['ADMIN', 'CLASS_MANAGER']));
+    const canHistory = hasMenu('classes.history', true);
+    const canAnyClasses = canClassesList || canScan || canHistory;
+
+    const canFinanceDash = hasMenu('finance.dashboard', true);
+    const canManageFinance = hasMenu('finance.dues', hasRole(user.roles, ['ADMIN', 'TREASURER']));
+    const canFinanceTx = hasMenu('finance.transactions', true);
+    const canFinanceLedger = hasMenu('finance.ledger', true);
+    const canAnyFinance = canFinanceDash || canManageFinance || canFinanceTx || canFinanceLedger;
+
+    const isAdmin = hasMenu('admin.console', hasRole(user.roles, ['ADMIN']));
 
     const isDashboardActive = pathname === '/dashboard';
     const isClassesActive = pathname.startsWith('/classes') || pathname.startsWith('/attendance');
@@ -258,70 +272,82 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                 {/* 2. Center: Executive Pill Navigation Bar (Desktop) */}
                 <nav className="hidden lg:flex items-center rounded-full border border-border/50 bg-muted/40 p-1 backdrop-blur-md shadow-2xs">
                     {/* Dashboard Tab */}
-                    <Link
-                        href="/dashboard"
-                        className={cn(
-                            'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
-                            isDashboardActive
-                                ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        Dashboard
-                    </Link>
+                    {canDashboard && (
+                        <Link
+                            href="/dashboard"
+                            className={cn(
+                                'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
+                                isDashboardActive
+                                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            )}
+                        >
+                            Dashboard
+                        </Link>
+                    )}
 
                     {/* Classes & Attendance Unified Tab */}
-                    <Link
-                        href="/classes"
-                        className={cn(
-                            'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
-                            isClassesActive
-                                ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
-                                : 'text-muted-foreground hover:text-foreground'
-                        )}
-                    >
-                        Kelas &amp; Presensi
-                    </Link>
+                    {canAnyClasses && (
+                        <Link
+                            href={canClassesList ? '/classes' : canScan ? '/classes/scan' : '/classes/history'}
+                            className={cn(
+                                'rounded-full px-4 py-1.5 text-xs font-medium transition-all',
+                                isClassesActive
+                                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            )}
+                        >
+                            Kelas &amp; Presensi
+                        </Link>
+                    )}
 
                     {/* Finance Dropdown */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            render={
-                                <button
-                                    type="button"
-                                    className={cn(
-                                        'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                                        isFinanceActive
-                                            ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    )}
-                                >
-                                    <span>Keuangan</span>
-                                    <ChevronDown className="size-3 opacity-60" />
-                                </button>
-                            }
-                        />
-                        <DropdownMenuContent align="center" className="w-52 rounded-xl p-1.5">
-                            <DropdownMenuItem render={<Link href="/finance" />}>
-                                <BarChart3 className="size-4 mr-2 text-primary" />
-                                <span>Dashboard Keuangan</span>
-                            </DropdownMenuItem>
-                            {canManageFinance && (
-                                <DropdownMenuItem render={<Link href="/finance/dues" />}>
-                                    <Wallet className="size-4 mr-2 text-primary" />
-                                    <span>Input Uang Kas</span>
-                                </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem render={<Link href="/finance/transactions" />}>
-                                <ReceiptText className="size-4 mr-2 text-muted-foreground" />
-                                <span>Log Transaksi</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem render={<Link href="/finance/ledger" />}>
-                                <BookOpen className="size-4 mr-2 text-muted-foreground" />
-                                <span>Buku Besar Umum</span>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    {canAnyFinance && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
+                                            isFinanceActive
+                                                ? 'bg-card text-foreground shadow-xs ring-1 ring-border/50 font-semibold'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        )}
+                                    >
+                                        <span>Keuangan</span>
+                                        <ChevronDown className="size-3 opacity-60" />
+                                    </button>
+                                }
+                            />
+                            <DropdownMenuContent align="center" className="w-52 rounded-xl p-1.5">
+                                {canFinanceDash && (
+                                    <DropdownMenuItem render={<Link href="/finance" />}>
+                                        <BarChart3 className="size-4 mr-2 text-primary" />
+                                        <span>Dashboard Keuangan</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {canManageFinance && (
+                                    <DropdownMenuItem render={<Link href="/finance/dues" />}>
+                                        <Wallet className="size-4 mr-2 text-primary" />
+                                        <span>Input Uang Kas</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {canFinanceTx && (
+                                    <DropdownMenuItem render={<Link href="/finance/transactions" />}>
+                                        <ReceiptText className="size-4 mr-2 text-muted-foreground" />
+                                        <span>Log Transaksi</span>
+                                    </DropdownMenuItem>
+                                )}
+                                {canFinanceLedger && (
+                                    <DropdownMenuItem render={<Link href="/finance/ledger" />}>
+                                        <BookOpen className="size-4 mr-2 text-muted-foreground" />
+                                        <span>Buku Besar Umum</span>
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
 
                     {/* Admin Tab (Admin Only) */}
                     {isAdmin && (

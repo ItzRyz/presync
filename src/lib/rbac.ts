@@ -1,12 +1,21 @@
 // src/lib/rbac.ts
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
-import { eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { divisions, roles, userRoles, users } from '@/lib/db/schema';
+import {
+  appMenus,
+  divisions,
+  roleMenuPermissions,
+  roles,
+  userMenuPermissions,
+  userRoles,
+  users,
+} from '@/lib/db/schema';
+import { ensureDefaultMenusSeeded } from '@/lib/db/seed-menus';
 import { createClient } from '@/lib/supabase/server';
 
-export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER';
+export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER' | (string & {});
 
 export interface AuthUserWithRoles {
   id: string;
@@ -84,6 +93,102 @@ export async function requireRoles(allowedRoles: RoleCode[]): Promise<AuthUserWi
 
   if (!hasAnyRole(user.roles, allowedRoles)) {
     throw new Error('FORBIDDEN: Anda tidak memiliki hak akses (Role) untuk operasi ini.');
+  }
+
+  return user;
+}
+
+export const getAllowedMenuKeysForUser = cache(
+  async (userId: string, userRoleCodes: RoleCode[]): Promise<string[]> => {
+    let menus = await db
+      .select({
+        id: appMenus.id,
+        key: appMenus.key,
+        isActive: appMenus.isActive,
+      })
+      .from(appMenus)
+      .orderBy(asc(appMenus.sortOrder));
+
+    if (menus.length === 0) {
+      await ensureDefaultMenusSeeded();
+      menus = await db
+        .select({
+          id: appMenus.id,
+          key: appMenus.key,
+          isActive: appMenus.isActive,
+        })
+        .from(appMenus)
+        .orderBy(asc(appMenus.sortOrder));
+    }
+
+    const activeMenus = menus.filter((m) => m.isActive);
+    const isAdmin = userRoleCodes.includes('ADMIN');
+
+    const [rolePerms, userOverrides] = await Promise.all([
+      userRoleCodes.length > 0
+        ? db
+            .select({
+              menuId: roleMenuPermissions.menuId,
+              canAccess: roleMenuPermissions.canAccess,
+            })
+            .from(roleMenuPermissions)
+            .innerJoin(roles, eq(roleMenuPermissions.roleId, roles.id))
+            .where(inArray(roles.code, userRoleCodes))
+        : Promise.resolve([]),
+      db
+        .select({
+          menuId: userMenuPermissions.menuId,
+          effect: userMenuPermissions.effect,
+        })
+        .from(userMenuPermissions)
+        .where(eq(userMenuPermissions.userId, userId)),
+    ]);
+
+    const roleAllowedSet = new Set<string>();
+    for (const rp of rolePerms) {
+      if (rp.canAccess) roleAllowedSet.add(rp.menuId);
+    }
+
+    const overrideMap = new Map<string, 'ALLOW' | 'DENY'>();
+    for (const uo of userOverrides) {
+      overrideMap.set(uo.menuId, uo.effect);
+    }
+
+    const allowedKeys: string[] = [];
+    for (const menu of activeMenus) {
+      // Anti-lockout: ADMIN selalu memiliki akses ke Console Admin & Permissions
+      if (isAdmin && menu.key.startsWith('admin.')) {
+        allowedKeys.push(menu.key);
+        continue;
+      }
+
+      const override = overrideMap.get(menu.id);
+      if (override === 'ALLOW') {
+        allowedKeys.push(menu.key);
+        continue;
+      }
+      if (override === 'DENY') {
+        continue;
+      }
+
+      if (roleAllowedSet.has(menu.id)) {
+        allowedKeys.push(menu.key);
+      }
+    }
+
+    return allowedKeys;
+  }
+);
+
+export async function requireMenuAccess(menuKey: string): Promise<AuthUserWithRoles> {
+  const user = await getCurrentUserWithRoles();
+  if (!user) {
+    redirect('/login');
+  }
+
+  const allowedKeys = await getAllowedMenuKeysForUser(user.id, user.roles);
+  if (!allowedKeys.includes(menuKey)) {
+    redirect('/forbidden');
   }
 
   return user;

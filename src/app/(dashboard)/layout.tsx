@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { getCurrentUserWithRoles } from '@/lib/rbac';
+import { getAllowedMenuKeysForUser, getCurrentUserWithRoles } from '@/lib/rbac';
 import { AppTopbar } from '@/components/layout/app-topbar';
 
 export const instant = false;
@@ -10,6 +10,8 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
     await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
+
+    const allowedMenus = await getAllowedMenuKeysForUser(user.id, user.roles);
 
     return (
         <div className="min-h-screen bg-background ambient-canvas p-2 sm:p-4 lg:p-6">
@@ -21,6 +23,7 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
                         barcodeId: user.barcodeId,
                         divisionName: user.division?.name ?? null,
                         roles: user.roles,
+                        allowedMenus,
                     }}
                 />
                 <main className="flex-1 w-full px-4 py-6 sm:px-6 lg:px-8">

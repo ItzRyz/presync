@@ -1,16 +1,13 @@
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getFinanceDuesWorkspaceData } from '@/lib/db/queries';
-import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
+import { requireMenuAccess } from '@/lib/rbac';
 import { DuesWorkspaceClient } from '@/components/finance/dues-workspace-client';
 
 export const instant = false;
 
 export default async function FinanceDuesPage() {
     await connection();
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
-    if (!hasAnyRole(user.roles, ['ADMIN', 'TREASURER'])) redirect('/dashboard');
+    await requireMenuAccess('finance.dues');
 
     const data = await getFinanceDuesWorkspaceData();
     const currentMonthLabel = new Intl.DateTimeFormat('id-ID', {

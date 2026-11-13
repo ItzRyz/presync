@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { listCashTransactions } from '@/lib/db/queries';
-import { getCurrentUserWithRoles } from '@/lib/rbac';
+import { requireMenuAccess } from '@/lib/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -19,8 +19,8 @@ export default async function FinanceTransactionsPage({
 }: {
     searchParams: Promise<{ type?: string }>;
 }) {
-    const user = await getCurrentUserWithRoles();
-    if (!user) redirect('/login');
+    await connection();
+    await requireMenuAccess('finance.transactions');
 
     const { type } = await searchParams;
     const filterType = type === 'IN' || type === 'OUT' ? type : undefined;

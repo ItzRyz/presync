@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
     Building2,
+    KeyRound,
     LayoutDashboard,
     Settings2,
     Shield,
@@ -17,6 +18,7 @@ const ADMIN_TABS = [
     { href: '/admin/roles', label: 'Master Roles', icon: Shield },
     { href: '/admin/divisions', label: 'Divisi', icon: Building2 },
     { href: '/admin/operations', label: 'Kelas, Presensi & Kas', icon: Settings2 },
+    { href: '/admin/permissions', label: 'Hak Akses Menu', icon: KeyRound },
 ];
 
 export function AdminSubnav() {

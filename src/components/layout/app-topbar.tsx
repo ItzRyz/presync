@@ -31,6 +31,7 @@ function hasRole(userRoles: RoleCode[], allowed: RoleCode[]): boolean {
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
@@ -388,25 +389,27 @@ export function AppTopbar({ user }: { user: TopbarUser }) {
                             }
                         />
                         <DropdownMenuContent align="end" className="w-56 rounded-xl p-2 shadow-lg">
-                            <DropdownMenuLabel className="p-2">
-                                <p className="font-semibold text-foreground text-xs leading-none truncate">
-                                    {user.fullName}
-                                </p>
-                                <p className="font-mono text-[11px] text-muted-foreground mt-1 truncate">
-                                    {user.barcodeId} &bull; {user.email}
-                                </p>
-                                <div className="mt-2 flex flex-wrap gap-1">
-                                    {user.roles.map((r) => (
-                                        <Badge
-                                            key={r}
-                                            variant="secondary"
-                                            className="font-mono text-[9px] py-0"
-                                        >
-                                            {r}
-                                        </Badge>
-                                    ))}
-                                </div>
-                            </DropdownMenuLabel>
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel className="p-2">
+                                    <p className="font-semibold text-foreground text-xs leading-none truncate">
+                                        {user.fullName}
+                                    </p>
+                                    <p className="font-mono text-[11px] text-muted-foreground mt-1 truncate">
+                                        {user.barcodeId} &bull; {user.email}
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        {user.roles.map((r) => (
+                                            <Badge
+                                                key={r}
+                                                variant="secondary"
+                                                className="font-mono text-[9px] py-0"
+                                            >
+                                                {r}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                </DropdownMenuLabel>
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem render={<Link href="/dashboard" />}>
                                 <IdCard className="size-4 mr-2 text-muted-foreground" />

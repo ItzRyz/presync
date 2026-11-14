@@ -1,5 +1,9 @@
 import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { env } from '@/env';
 import { db } from './client';
+import { databaseConfig } from './config';
 import { divisions, roles } from './schema';
 import { ensureDefaultMenusSeeded } from './seed-menus';
 import { ensureDefaultSemesterSeeded } from './queries/semesters';
@@ -72,7 +76,18 @@ export async function seedInitialData() {
  * - View `public.vw_monthly_cash_ledger`
  */
 export async function applyDatabaseTriggerAndViews() {
-    await db.execute(sql`
+    const directPool = env.DIRECT_URL
+        ? new Pool({
+              connectionString: env.DIRECT_URL,
+              max: 1,
+              connectionTimeoutMillis: databaseConfig.connectionTimeout,
+              ssl: databaseConfig.ssl,
+          })
+        : null;
+    const ddlDb = directPool ? drizzle(directPool) : db;
+
+    try {
+        await ddlDb.execute(sql`
         CREATE OR REPLACE FUNCTION public.handle_new_user()
         RETURNS TRIGGER
         LANGUAGE plpgsql
@@ -128,7 +143,7 @@ export async function applyDatabaseTriggerAndViews() {
         $$;
     `);
 
-    await db.execute(sql`
+    await ddlDb.execute(sql`
         DO $$
         BEGIN
           IF EXISTS (
@@ -145,7 +160,7 @@ export async function applyDatabaseTriggerAndViews() {
         $$;
     `);
 
-    await db.execute(sql`
+        await ddlDb.execute(sql`
         CREATE OR REPLACE VIEW public.vw_monthly_cash_ledger AS
         SELECT
           TO_CHAR(DATE_TRUNC('month', transaction_date), 'YYYY-MM') AS month_key,
@@ -157,6 +172,11 @@ export async function applyDatabaseTriggerAndViews() {
         GROUP BY DATE_TRUNC('month', transaction_date)
         ORDER BY month_key DESC;
     `);
+    } finally {
+        if (directPool) {
+            await directPool.end();
+        }
+    }
 }
 
 let startupSeedPromise: Promise<void> | null = null;

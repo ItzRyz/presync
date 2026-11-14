@@ -37,7 +37,7 @@ const serverSchema = z.object({
 
     DATABASE_POOL_MAX: z.preprocess(
         emptyToUndefined,
-        z.coerce.number().int().min(1).max(50).default(10)
+        z.coerce.number().int().min(1).max(50).default(3)
     ),
 
     SUPABASE_SERVICE_ROLE_KEY: z

@@ -16,6 +16,7 @@ const pool =
         max: databaseConfig.maxConnections,
         connectionTimeoutMillis: databaseConfig.connectionTimeout,
         idleTimeoutMillis: databaseConfig.idleTimeout * 1000,
+        allowExitOnIdle: true,
         ssl: databaseConfig.ssl,
     });
 
@@ -25,13 +26,13 @@ if (!globalForDatabase.postgresPool) {
             errorName: error.name,
         });
     });
+    globalForDatabase.postgresPool = pool;
 }
 
 export const db =
     globalForDatabase.db ??
     drizzle({ client: pool, schema });
 
-if (process.env.NODE_ENV !== "production") {
-    globalForDatabase.postgresPool = pool;
+if (!globalForDatabase.db) {
     globalForDatabase.db = db;
 }

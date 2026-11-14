@@ -8,6 +8,6 @@ export const databaseConfig = {
 
     connectionTimeout: 10_000,
 
-    idleTimeout: 20,
+    idleTimeout: 10,
     ssl: getDatabaseTlsConfig(env.NODE_ENV, env.DATABASE_SSL_CA),
 } as const;

@@ -1,36 +1,154 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PreSync — Panduan Pengguna Informatics Study Club (ISC)
 
-## Getting Started
+**PreSync** adalah aplikasi web resmi **Informatics Study Club (ISC)** untuk mengelola kehadiran anggota (presensi QR & Barcode), jadwal kelas, keuangan kas & iuran, serta administrasi keanggotaan dalam satu tempat.
 
-First, run the development server:
+🌐 **Akses Aplikasi**: [https://presentsync.vercel.app](https://presentsync.vercel.app)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## Daftar Isi
+1. [Apa Itu PreSync?](#apa-itu-presync)
+2. [Peran Pengguna & Hak Akses](#peran-pengguna--hak-akses)
+3. [Mulai Cepat (Daftar, Masuk, & Lupa Kata Sandi)](#mulai-cepat-daftar-masuk--lupa-kata-sandi)
+4. [Panduan Fitur Utama](#panduan-fitur-utama)
+   - [Dashboard](#1-dashboard)
+   - [Profil & Kartu Anggota (QR / Barcode)](#2-profil--kartu-anggota-qr--barcode)
+   - [Kelas & Presensi](#3-kelas--presensi)
+   - [Keuangan (Kas & Iuran)](#4-keuangan-kas--iuran)
+   - [Panel Admin](#5-panel-admin)
+5. [Tips Penggunaan di HP & Laptop](#tips-penggunaan-di-hp--laptop)
+6. [Pertanyaan yang Sering Diajukan (FAQ)](#pertanyaan-yang-sering-diajukan-faq)
+7. [Kontak Bantuan & Pengurus](#kontak-bantuan--pengurus)
+
+---
+
+## Apa Itu PreSync?
+
+PreSync membantu kegiatan operasional **Informatics Study Club (ISC)** agar lebih rapi dan transparan:
+- **Kartu Anggota Digital**: Setiap anggota otomatis mendapatkan ID unik ISC beserta QR Code dan Barcode 128 di halaman **Profil**.
+- **Presensi Cepat**: Pengelola kelas cukup memindai QR/Barcode anggota menggunakan kamera HP atau laptop, tanpa mencatat manual di kertas.
+- **Keuangan Transparan**: Pemasukan, pengeluaran, iuran per angkatan (*batch*), serta buku besar bulanan tercatat rapi.
+- **Arsip Lintas Semester & Batch**: Kegiatan kelas, presensi, dan kas otomatis terkelompok berdasarkan **Semester Aktif** serta **Batch** (Reguler maupun ICC).
+
+---
+
+## Peran Pengguna & Hak Akses
+
+Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
+
+| Fitur / Menu | Anggota (`MEMBER`) | Pengelola Kelas (`CLASS_MANAGER`) | Bendahara (`TREASURER`) | Administrator (`ADMIN`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Dashboard & Profil (Kartu QR/Barcode)** | ✅ | ✅ | ✅ | ✅ |
+| **Lihat Daftar Kelas & Riwayat Presensi** | ✅ | ✅ | ✅ | ✅ |
+| **Buat Kelas, Buka Sesi, & Scan Presensi** | ❌ | ✅ | ❌ | ✅ |
+| **Lihat Ringkasan Kas & Buku Besar** | ✅ | ✅ | ✅ | ✅ |
+| **Catat Kas Masuk/Keluar & Iuran Batch** | ❌ | ❌ | ✅ | ✅ |
+| **Panel Admin (Pengguna, Semester, Batch, Audit Log)** | ❌ | ❌ | ❌ | ✅ |
+
+> **Catatan**: Jika Anda mencoba membuka menu yang bukan wewenang peran Anda, aplikasi akan menampilkan halaman **Akses Ditolak**. Hubungi Administrator jika Anda merasa seharusnya memiliki akses tersebut.
+
+---
+
+## Mulai Cepat (Daftar, Masuk, & Lupa Kata Sandi)
+
+### 1. Mendaftar Akun Baru
+1. Buka [https://presentsync.vercel.app](https://presentsync.vercel.app) lalu pilih **Daftar**.
+2. Isi **Nama Lengkap**, **Email**, **Divisi** (*Web Development*, *UI/UX*, atau *Machine Learning*), dan **Kata Sandi**.
+3. Setelah mendaftar, akun Anda otomatis mendapatkan peran **Anggota** dan **ID ISC** beserta kartu QR/Barcode.
+
+### 2. Masuk ke Aplikasi
+1. Buka halaman **Masuk** (`/login`).
+2. Masukkan **Email** dan **Kata Sandi** Anda.
+3. Centang **Ingat saya (30 hari)** jika Anda menggunakan perangkat pribadi agar tidak perlu sering login ulang.
+4. Klik **Masuk** untuk menuju **Dashboard**.
+
+### 3. Lupa Kata Sandi
+- Jika lupa kata sandi, klik **Lupa kata sandi?** di halaman Masuk (`/reset-password`), lalu ikuti petunjuk pemulihan akun atau hubungi pengurus pada bagian [Kontak Bantuan](#kontak-bantuan--pengurus).
+
+---
+
+## Panduan Fitur Utama
+
+### 1. Dashboard
+Halaman **Dashboard** menampilkan ringkasan aktivitas Anda pada **Semester Aktif** saat ini, termasuk ringkasan kehadiran dan informasi kas organisasi secara sekilas.
+
+---
+
+### 2. Profil & Kartu Anggota (QR / Barcode)
+Buka menu **Profil** di bilah samping (*sidebar*) untuk melihat dan mengelola data pribadi Anda:
+- **Status Keanggotaan**: Menampilkan status akun (`Aktif` / `Non-Aktif`), peran Anda, **Divisi**, **Batch**, dan **ID ISC**.
+- **Kartu Presensi Digital**: Tunjukkan **QR Code** atau **Barcode 128** pada layar HP Anda kepada Pengelola Kelas saat sesi pertemuan berlangsung.
+- **Ubah Data Diri & Kata Sandi**: Anda dapat memperbarui nama atau mengganti kata sandi akun langsung dari halaman ini.
+
+---
+
+### 3. Kelas & Presensi
+Alur presensi di setiap pertemuan kelas berjalan seperti berikut:
+
+```mermaid
+flowchart LR
+    A["Pengelola Kelas membuka sesi pertemuan"] --> B["Anggota membuka menu Profil & menunjukkan QR/Barcode"]
+    B --> C["Pengelola Kelas scan di menu Scan Presensi"]
+    C --> D["Kehadiran tercatat otomatis & muncul di Riwayat Presensi"]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Daftar Kelas (`/classes`)**: Lihat seluruh kelas sesuai divisi. Gunakan filter **Semester** dan **Batch** di bagian atas untuk melihat kelas pada periode aktif maupun arsip semester sebelumnya.
+- **Scan Presensi (`/classes/scan`)** *(Khusus Pengelola Kelas & Admin)*:
+  1. Pilih sesi pertemuan yang berstatus **Dibuka**.
+  2. Arahkan kamera ke **QR Code / Barcode 128** anggota (atau masukkan kode ID ISC secara manual).
+  3. Sistem otomatis mencegah pencatatan ganda jika kartu yang sama terpindai berulang kali dalam hitungan detik.
+- **Riwayat Presensi (`/classes/history`)**: Pantau daftar kehadiran di tiap sesi lengkap dengan status (`Hadir`, `Terlambat`, `Izin`, `Tidak Hadir`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. Keuangan (Kas & Iuran)
+Modul keuangan menjaga transparansi dana ISC:
+- **Ringkasan Keuangan (`/finance`)**: Semua anggota dapat memantau total pemasukan, pengeluaran, dan saldo kas pada semester berjalan atau semester arsip.
+- **Buku Besar (`/finance/ledger`)**: Menampilkan rekapitulasi mutasi kas bulanan secara terstruktur.
+- **Catat Transaksi (`/finance/transactions`)** *(Khusus Bendahara & Admin)*: Mencatat kas masuk atau kas keluar beserta keterangan dan tanggal transaksi.
+- **Iuran Batch (`/finance/dues`)** *(Khusus Bendahara & Admin)*: Mencatat status pembayaran iuran anggota per angkatan (*batch*) dan bulan.
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+### 5. Panel Admin
+*(Khusus Administrator)*
+Melalui menu **Konsol Admin (`/admin`)**, pengurus inti dapat mengelola keseluruhan sistem:
+- **Pengguna & Role (`/admin/users`, `/admin/roles`)**: Menambah anggota baru, mengimpor data anggota massal via Excel, mengaktifkan/menonaktifkan akun, serta mengatur peran pengguna.
+- **Divisi & Batch (`/admin/divisions`, `/admin/batches`)**: Mengelola daftar divisi dan angkatan (*Batch Reguler* berdurasi 1,5 semester maupun *Batch ICC / sub-batch* berdurasi 2 bulan).
+- **Master Semester (`/admin/semesters`)**: Menentukan **Semester Aktif** yang sedang berjalan. Saat periode berganti, data lama otomatis terarsip rapi sehingga tetap bisa dilihat kapan saja lewat filter semester.
+- **Hak Akses Menu (`/admin/permissions`)**: Mengatur menu apa saja yang boleh diakses tiap peran atau pengguna tertentu.
+- **Audit Log (`/admin/audit-logs`)**: Mencatat seluruh riwayat perubahan data penting (siapa melakukan apa dan kapan) demi keamanan dan transparansi penuh.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tips Penggunaan di HP & Laptop
+- **Untuk Anggota saat Absensi**: Naikkan kecerahan layar HP agar kamera Pengelola Kelas dapat membaca QR Code / Barcode dengan cepat.
+- **Untuk Pengelola Kelas saat Scan**: Pastikan izin kamera pada browser (*Chrome* / *Safari*) sudah diizinkan untuk situs `presentsync.vercel.app`.
+- **Navigasi di HP**: Tekan tombol menu (ikon garis tiga) di pojok kiri atas untuk membuka bilah samping (*sidebar*).
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Pertanyaan yang Sering Diajukan (FAQ)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**1. Mengapa kartu QR saya ditolak saat scan presensi?**
+- Pastikan sesi pertemuan sudah **Dibuka** oleh Pengelola Kelas.
+- Pastikan akun Anda berstatus **Aktif** (cek di halaman **Profil**).
+- Jika muncul pesan sudah tercatat hadir atau duplikat, artinya absensi Anda pada sesi tersebut sudah berhasil masuk sebelumnya.
+
+**2. Mengapa saya melihat halaman "Akses Ditolak" saat membuka tautan tertentu?**
+- Halaman tersebut hanya tersedia untuk peran tertentu (misalnya Bendahara, Pengelola Kelas, atau Admin). Hubungi Administrator jika Anda memerlukan akses tambahan.
+
+**3. Di mana saya bisa melihat data kelas atau kas semester lalu?**
+- Buka halaman **Kelas** atau **Keuangan**, lalu pilih semester sebelumnya pada dropdown filter **Semester** di bagian atas halaman.
+
+**4. Kamera tidak muncul saat membuka halaman Scan Presensi.**
+- Periksa izin kamera di pengaturan browser Anda, pastikan tidak sedang dipakai aplikasi lain, lalu muat ulang (*refresh*) halaman.
+
+---
+
+## Kontak Bantuan & Pengurus
+
+Jika mengalami kendala akun, lupa akses, atau menemukan masalah pada aplikasi, silakan hubungi pengurus melalui kontak berikut:
+- **Email**: [farizsalman14@gmail.com](mailto:farizsalman14@gmail.com)
+- **Discord**: `lumivax.`
+- **Instagram**: [@slmvaax](https://instagram.com/slmvaax)

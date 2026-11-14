@@ -8,6 +8,12 @@ import { attendances, classSessions, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
 import {
+    acquireScanDedupe,
+    CACHE_KEYS,
+    CACHE_TTL,
+    getOrSetCache,
+} from '@/lib/cache/redis';
+import {
     ATTENDANCE_STATUS_LABELS,
     recordManualAttendanceSchema,
     scanAttendanceSchema,
@@ -39,10 +45,23 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
         }
         const { sessionId, code, format } = parsed.data;
 
-        const session = await db.query.classSessions.findFirst({
-            where: eq(classSessions.id, sessionId),
-            columns: { id: true, classId: true, isOpen: true },
-        });
+        const isFreshScan = await acquireScanDedupe(sessionId, code);
+        if (!isFreshScan) {
+            return {
+                success: false,
+                message: 'Scan duplikat terdeteksi, mohon tunggu beberapa detik.',
+            };
+        }
+
+        const session = await getOrSetCache(
+            CACHE_KEYS.session(sessionId),
+            CACHE_TTL.SESSION_STATUS,
+            () =>
+                db.query.classSessions.findFirst({
+                    where: eq(classSessions.id, sessionId),
+                    columns: { id: true, classId: true, isOpen: true },
+                })
+        );
         if (!session) {
             return { success: false, message: 'Sesi tidak ditemukan.' };
         }
@@ -50,10 +69,15 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
             return { success: false, message: 'Sesi absensi sudah ditutup.' };
         }
 
-        const member = await db.query.users.findFirst({
-            where: eq(users.barcodeId, code),
-            columns: { id: true, fullName: true, barcodeId: true, isActive: true },
-        });
+        const member = await getOrSetCache(
+            CACHE_KEYS.barcode(code),
+            CACHE_TTL.MEMBER_BARCODE,
+            () =>
+                db.query.users.findFirst({
+                    where: eq(users.barcodeId, code),
+                    columns: { id: true, fullName: true, barcodeId: true, isActive: true },
+                })
+        );
         if (!member) {
             return { success: false, message: `Kartu ${code} tidak terdaftar.` };
         }

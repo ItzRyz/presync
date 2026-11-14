@@ -1,12 +1,23 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 
+import { CACHE_KEYS, CACHE_TTL, getOrSetCache } from "@/lib/cache/redis";
 import { db } from "../client";
 import { attendances, classes, classSessions, divisions } from "../schema";
 
 export async function listDivisions() {
-    return db.query.divisions.findMany({
-        orderBy: asc(divisions.prefixCode),
-    });
+    const rows = await getOrSetCache(
+        CACHE_KEYS.DIVISIONS,
+        CACHE_TTL.MASTER_DATA,
+        () =>
+            db.query.divisions.findMany({
+                orderBy: asc(divisions.prefixCode),
+            })
+    );
+
+    return rows.map((row) => ({
+        ...row,
+        createdAt: new Date(row.createdAt),
+    }));
 }
 
 export async function listClassesWithDivision(filters?: {

@@ -1,6 +1,5 @@
 import { connection } from 'next/server';
 import { requireMenuAccess } from '@/lib/rbac';
-import { ensureDefaultMenusSeeded } from '@/lib/db/seed-menus';
 import { getAuditLogs, getAuditLogStats } from '@/lib/db/queries/audit';
 import { AuditLogsClient } from '@/components/admin/audit-logs-client';
 
@@ -17,7 +16,6 @@ interface AdminAuditLogsPageProps {
 
 export default async function AdminAuditLogsPage({ searchParams }: AdminAuditLogsPageProps) {
     await connection();
-    await ensureDefaultMenusSeeded();
     await requireMenuAccess('admin.audit');
 
     const resolvedParams = await searchParams;

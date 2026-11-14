@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { classes, classSessions } from '@/lib/db/schema';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
 import {
     createClassSchema,
@@ -261,6 +262,7 @@ export async function setSessionOpenAction(input: SetSessionOpenInput): Promise<
             afterData: { isOpen: parsed.data.isOpen },
         });
 
+        await invalidateCache(CACHE_KEYS.session(parsed.data.sessionId));
         revalidatePath(`/classes/${updated.classId}`);
         revalidatePath('/attendance/scan');
         return {

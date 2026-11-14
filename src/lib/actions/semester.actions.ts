@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { classes, semesters } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
 import {
     createSemesterSchema,
@@ -17,7 +18,8 @@ import {
 } from '@/lib/validation/admin.schema';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
-function revalidateSemesterPaths() {
+async function revalidateSemesterPaths() {
+    await invalidateCache(CACHE_KEYS.ACTIVE_SEMESTER, CACHE_KEYS.BATCHES);
     revalidatePath('/', 'layout');
     revalidatePath('/admin/semesters');
     revalidatePath('/admin/batches');
@@ -76,7 +78,7 @@ export async function createSemesterAction(
             afterData: { code, name, startDate, endDate },
         });
 
-        revalidateSemesterPaths();
+        await revalidateSemesterPaths();
         return { success: true, message: `Semester "${name}" berhasil ditambahkan.` };
     } catch (error) {
         unstable_rethrow(error);
@@ -144,7 +146,7 @@ export async function updateSemesterAction(
             afterData: { code, name, startDate, endDate },
         });
 
-        revalidateSemesterPaths();
+        await revalidateSemesterPaths();
         return { success: true, message: `Semester "${name}" berhasil diperbarui.` };
     } catch (error) {
         unstable_rethrow(error);
@@ -211,7 +213,7 @@ export async function activateSemesterAction(semesterId: string): Promise<Action
             },
         });
 
-        revalidateSemesterPaths();
+        await revalidateSemesterPaths();
         return {
             success: true,
             message: `Semester "${target.name}" aktif. ${archivedClassesCount} kelas periode sebelumnya otomatis diarsipkan.`,
@@ -262,7 +264,7 @@ export async function archiveSemesterAction(semesterId: string): Promise<ActionR
             afterData: { isArchived: !target.isArchived },
         });
 
-        revalidateSemesterPaths();
+        await revalidateSemesterPaths();
         return {
             success: true,
             message: target.isArchived

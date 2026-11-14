@@ -15,6 +15,7 @@ import {
 } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import {
     createBatchSchema,
     createDivisionSchema,
@@ -86,6 +87,7 @@ export async function createDivisionAction(input: CreateDivisionInput): Promise<
             afterData: { code, prefixCode, name, description: description || null },
         });
 
+        await invalidateCache(CACHE_KEYS.DIVISIONS);
         revalidatePath('/admin/divisions');
         revalidatePath('/admin/users');
         revalidatePath('/admin');
@@ -145,6 +147,7 @@ export async function updateDivisionAction(input: UpdateDivisionInput): Promise<
             afterData: { prefixCode, name, description: description || null },
         });
 
+        await invalidateCache(CACHE_KEYS.DIVISIONS);
         revalidatePath('/admin/divisions');
         revalidatePath('/admin/users');
         revalidatePath('/admin');
@@ -198,6 +201,7 @@ export async function deleteDivisionAction(divisionId: string): Promise<ActionRe
             summary: `Menghapus divisi (${divisionId})`,
         });
 
+        await invalidateCache(CACHE_KEYS.DIVISIONS);
         revalidatePath('/admin/divisions');
         revalidatePath('/admin/users');
         revalidatePath('/admin');
@@ -261,6 +265,7 @@ export async function createBatchAction(input: CreateBatchInput): Promise<Action
             afterData: { code, name: name.trim(), batchType, startDate, endDate, semesterIds, description: description?.trim() || null, isActive },
         });
 
+        await invalidateCache(CACHE_KEYS.BATCHES);
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
         return { success: true, message: `Batch ${code} (${name}) berhasil ditambahkan.` };
@@ -361,6 +366,7 @@ export async function updateBatchAction(input: UpdateBatchInput): Promise<Action
             afterData: { code, name: name.trim(), batchType, startDate, endDate, semesterIds, description: description?.trim() || null, isActive, archivedClassesCount },
         });
 
+        await invalidateCache(CACHE_KEYS.BATCHES);
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
         revalidatePath('/classes');
@@ -423,6 +429,7 @@ export async function deleteBatchAction(batchId: string): Promise<ActionResponse
             beforeData: { code: existing.code },
         });
 
+        await invalidateCache(CACHE_KEYS.BATCHES);
         revalidatePath('/admin/batches');
         revalidatePath('/admin/users');
         return { success: true, message: `Batch ${existing.code} berhasil dihapus.` };
@@ -493,6 +500,7 @@ export async function deleteSessionAdminAction(sessionId: string): Promise<Actio
             summary: `Admin menghapus sesi pertemuan (${sessionId})`,
         });
 
+        await invalidateCache(CACHE_KEYS.session(sessionId));
         revalidatePath('/admin/operations');
         revalidatePath('/admin');
         revalidatePath('/classes');

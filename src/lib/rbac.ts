@@ -12,8 +12,8 @@ import {
   userRoles,
   users,
 } from '@/lib/db/schema';
-import { ensureDefaultMenusSeeded } from '@/lib/db/seed-menus';
 import { createClient } from '@/lib/supabase/server';
+import { CACHE_KEYS, CACHE_TTL, getOrSetCache } from '@/lib/cache/redis';
 
 export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER' | (string & {});
 
@@ -108,26 +108,19 @@ export async function requireRoles(allowedRoles: RoleCode[]): Promise<AuthUserWi
 
 export const getAllowedMenuKeysForUser = cache(
   async (userId: string, userRoleCodes: RoleCode[]): Promise<string[]> => {
-    let menus = await db
-      .select({
-        id: appMenus.id,
-        key: appMenus.key,
-        isActive: appMenus.isActive,
-      })
-      .from(appMenus)
-      .orderBy(asc(appMenus.sortOrder));
-
-    if (menus.length === 0) {
-      await ensureDefaultMenusSeeded();
-      menus = await db
-        .select({
-          id: appMenus.id,
-          key: appMenus.key,
-          isActive: appMenus.isActive,
-        })
-        .from(appMenus)
-        .orderBy(asc(appMenus.sortOrder));
-    }
+    const menus = await getOrSetCache(
+      CACHE_KEYS.APP_MENUS,
+      CACHE_TTL.MASTER_DATA,
+      () =>
+        db
+          .select({
+            id: appMenus.id,
+            key: appMenus.key,
+            isActive: appMenus.isActive,
+          })
+          .from(appMenus)
+          .orderBy(asc(appMenus.sortOrder))
+    );
 
     const activeMenus = menus.filter((m) => m.isActive);
     const isAdmin = userRoleCodes.includes('ADMIN');

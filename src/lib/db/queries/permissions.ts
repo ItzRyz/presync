@@ -8,7 +8,6 @@ import {
     userRoles,
     users,
 } from '../schema';
-import { ensureDefaultMenusSeeded } from '../seed-menus';
 
 export type AppMenuRow = {
     id: string;
@@ -49,8 +48,6 @@ export type UserMenuOverrideRow = {
 };
 
 export async function getPermissionsWorkspaceData() {
-    await ensureDefaultMenusSeeded();
-
     const [menus, roleList, rolePerms, userRows, userRoleRows, userOverrides] = await Promise.all([
         db
             .select({

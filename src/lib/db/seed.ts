@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { db } from './client';
 import { divisions, roles } from './schema';
+import { ensureDefaultMenusSeeded } from './seed-menus';
+import { ensureDefaultSemesterSeeded } from './queries/semesters';
+import { ensureDefaultBatches } from './queries/admin';
 
 /**
  * Seed idempoten untuk 3 Divisi + 4 Role serta sequence dasar.
@@ -156,6 +159,27 @@ export async function applyDatabaseTriggerAndViews() {
     `);
 }
 
+let startupSeedPromise: Promise<void> | null = null;
+
+/**
+ * Menjalankan seed idempoten sekali saat startup server (dipanggil dari `instrumentation.ts`
+ * maupun CLI `db:seed`) agar halaman tidak perlu melakukan seed check di setiap render.
+ */
+export function runStartupSeeds(): Promise<void> {
+    if (!startupSeedPromise) {
+        startupSeedPromise = (async () => {
+            await seedInitialData();
+            await ensureDefaultMenusSeeded();
+            await ensureDefaultSemesterSeeded();
+            await ensureDefaultBatches();
+        })().catch((err) => {
+            startupSeedPromise = null;
+            throw err;
+        });
+    }
+    return startupSeedPromise;
+}
+
 const isMainModule =
     typeof process !== 'undefined' &&
     Array.isArray(process.argv) &&
@@ -163,10 +187,10 @@ const isMainModule =
 
 if (isMainModule) {
     (async () => {
-        await seedInitialData();
+        await runStartupSeeds();
         await applyDatabaseTriggerAndViews();
         console.log(
-            'Seed data (3 Divisi, 4 Role) + DDL SQL (Sequence, Function handle_new_user, Trigger on_auth_user_created, & View vw_monthly_cash_ledger) berhasil dijalankan.'
+            'Seed data (3 Divisi, 4 Role, Menu RBAC, Semester Aktif, Batch) + DDL SQL berhasil dijalankan.'
         );
         process.exit(0);
     })().catch((err) => {

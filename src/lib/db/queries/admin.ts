@@ -1,4 +1,5 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
+import { CACHE_KEYS, CACHE_TTL, getOrSetCache } from '@/lib/cache/redis';
 import { db } from '../client';
 import {
     appMenus,
@@ -328,21 +329,21 @@ export async function ensureDefaultBatches() {
 }
 
 export async function listBatches() {
-    await ensureDefaultBatches();
-    return db
-        .select({
-            id: batches.id,
-            code: batches.code,
-            name: batches.name,
-            batchType: batches.batchType,
-            isActive: batches.isActive,
-        })
-        .from(batches)
-        .orderBy(asc(batches.code));
+    return getOrSetCache(CACHE_KEYS.BATCHES, CACHE_TTL.MASTER_DATA, () =>
+        db
+            .select({
+                id: batches.id,
+                code: batches.code,
+                name: batches.name,
+                batchType: batches.batchType,
+                isActive: batches.isActive,
+            })
+            .from(batches)
+            .orderBy(asc(batches.code))
+    );
 }
 
 export async function listBatchesWithStats() {
-    await ensureDefaultBatches();
     const [batchRows, pivotRows] = await Promise.all([
         db
             .select({

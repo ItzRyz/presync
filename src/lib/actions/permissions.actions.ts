@@ -8,6 +8,7 @@ import { db } from '@/lib/db';
 import { appMenus, roleMenuPermissions, userMenuPermissions } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 
 type ActionResponse = {
     success: boolean;
@@ -189,6 +190,7 @@ export async function createAppMenuAction(input: z.infer<typeof createMenuSchema
             afterData: parsed.data,
         });
 
+        await invalidateCache(CACHE_KEYS.APP_MENUS);
         revalidateAllMenuPaths();
         return { success: true, message: `Menu "${parsed.data.label}" berhasil ditambahkan.` };
     } catch (error) {
@@ -222,6 +224,7 @@ export async function updateAppMenuAction(input: z.infer<typeof updateMenuSchema
             afterData: rest,
         });
 
+        await invalidateCache(CACHE_KEYS.APP_MENUS);
         revalidateAllMenuPaths();
         return { success: true, message: `Menu "${rest.label}" berhasil diperbarui.` };
     } catch (error) {
@@ -252,6 +255,7 @@ export async function deleteAppMenuAction(menuId: string): Promise<ActionRespons
             summary: `Menghapus menu aplikasi (${menuId})`,
         });
 
+        await invalidateCache(CACHE_KEYS.APP_MENUS);
         revalidateAllMenuPaths();
         return { success: true, message: 'Menu berhasil dihapus dari katalog.' };
     } catch (error) {

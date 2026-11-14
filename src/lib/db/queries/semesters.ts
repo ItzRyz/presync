@@ -1,4 +1,5 @@
 import { desc, eq, isNull, sql } from 'drizzle-orm';
+import { CACHE_KEYS, CACHE_TTL, getOrSetCache } from '@/lib/cache/redis';
 import { db } from '../client';
 import {
     batchSemesters,
@@ -89,11 +90,28 @@ export async function ensureDefaultSemesterSeeded(): Promise<SemesterRecord | nu
 }
 
 export async function getActiveSemester(): Promise<SemesterRecord | null> {
-    return ensureDefaultSemesterSeeded();
+    const semester = await getOrSetCache<SemesterRecord | null>(
+        CACHE_KEYS.ACTIVE_SEMESTER,
+        CACHE_TTL.MASTER_DATA,
+        async () => {
+            const [active] = await db
+                .select()
+                .from(semesters)
+                .where(eq(semesters.isActive, true))
+                .orderBy(desc(semesters.startDate))
+                .limit(1);
+            return active ?? null;
+        }
+    );
+
+    if (!semester) return null;
+    return {
+        ...semester,
+        createdAt: new Date(semester.createdAt),
+    };
 }
 
 export async function listSemesters(): Promise<SemesterRecord[]> {
-    await ensureDefaultSemesterSeeded();
     return db
         .select()
         .from(semesters)
@@ -101,8 +119,6 @@ export async function listSemesters(): Promise<SemesterRecord[]> {
 }
 
 export async function listSemestersWithStats(): Promise<SemesterWithStats[]> {
-    await ensureDefaultSemesterSeeded();
-
     const rows = await db
         .select({
             id: semesters.id,

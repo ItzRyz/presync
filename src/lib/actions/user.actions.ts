@@ -8,6 +8,7 @@ import { batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordAuditLog } from '@/lib/audit';
+import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import type { ActionResponse } from './auth.actions';
 import {
     createUserAdminSchema,
@@ -234,6 +235,10 @@ export async function updateUserAdminAction(
             },
         });
 
+        await invalidateCache(
+            CACHE_KEYS.barcode(existing.barcodeId),
+            CACHE_KEYS.barcode(parsed.data.barcodeId)
+        );
         revalidatePath('/admin/users');
         return { success: true, message: 'Profil pengguna berhasil diperbarui.' };
     } catch (error) {
@@ -264,7 +269,7 @@ export async function deleteUserAdminAction(
         }
 
         const [existing] = await db
-            .select({ id: users.id, fullName: users.fullName })
+            .select({ id: users.id, fullName: users.fullName, barcodeId: users.barcodeId })
             .from(users)
             .where(eq(users.id, parsed.data.userId))
             .limit(1);
@@ -294,6 +299,7 @@ export async function deleteUserAdminAction(
             beforeData: { fullName: existing.fullName },
         });
 
+        await invalidateCache(CACHE_KEYS.barcode(existing.barcodeId));
         revalidatePath('/admin/users');
         return { success: true, message: `Pengguna ${existing.fullName} berhasil dihapus.` };
     } catch (error) {
@@ -327,7 +333,12 @@ export async function toggleUserActiveStatusAction(
             .update(users)
             .set({ isActive })
             .where(eq(users.id, targetUserId))
-            .returning({ id: users.id, fullName: users.fullName, isActive: users.isActive });
+            .returning({
+                id: users.id,
+                fullName: users.fullName,
+                isActive: users.isActive,
+                barcodeId: users.barcodeId,
+            });
 
         if (!updated) {
             return { success: false, message: 'Pengguna tidak ditemukan.' };
@@ -346,6 +357,7 @@ export async function toggleUserActiveStatusAction(
             afterData: { isActive: updated.isActive },
         });
 
+        await invalidateCache(CACHE_KEYS.barcode(updated.barcodeId));
         revalidatePath('/admin/users');
         return {
             success: true,

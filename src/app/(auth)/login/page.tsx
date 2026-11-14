@@ -24,7 +24,7 @@ export default function LoginPage() {
 
     const form = useForm<LoginInput>({
         resolver: zodResolver(loginSchema),
-        defaultValues: { email: '', password: '' },
+        defaultValues: { email: '', password: '', rememberMe: true },
     });
 
     async function onSubmit(values: LoginInput) {
@@ -80,6 +80,25 @@ export default function LoginPage() {
                                         />
                                     </FormControl>
                                     <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="rememberMe"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-row items-center gap-2 space-y-0">
+                                    <FormControl>
+                                        <input
+                                            type="checkbox"
+                                            checked={field.value ?? true}
+                                            onChange={(e) => field.onChange(e.target.checked)}
+                                            className="h-4 w-4 rounded border-border accent-primary"
+                                        />
+                                    </FormControl>
+                                    <FormLabel className="cursor-pointer text-xs font-normal text-muted-foreground">
+                                        Ingat saya (simpan sesi di perangkat ini)
+                                    </FormLabel>
                                 </FormItem>
                             )}
                         />

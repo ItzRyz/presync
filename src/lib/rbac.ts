@@ -33,12 +33,17 @@ export interface AuthUserWithRoles {
 
 export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles | null> => {
   const supabase = await createClient();
-  const {
-    data: { user: authUser },
-    error,
-  } = await supabase.auth.getUser();
+  const { data: claimsData, error } = await supabase.auth.getClaims();
 
-  if (error || !authUser) return null;
+  let userId = claimsData?.claims?.sub;
+  if (error || !userId) {
+    const {
+      data: { user: authUser },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError || !authUser) return null;
+    userId = authUser.id;
+  }
 
   const rows = await db
     .select({
@@ -57,7 +62,7 @@ export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles
     .leftJoin(divisions, eq(users.divisionId, divisions.id))
     .leftJoin(userRoles, eq(users.id, userRoles.userId))
     .leftJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(users.id, authUser.id));
+    .where(eq(users.id, userId));
 
   if (rows.length === 0 || !rows[0].isActive) return null;
 

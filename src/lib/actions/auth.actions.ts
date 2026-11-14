@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
@@ -8,6 +9,7 @@ import { divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { seedInitialData } from '@/lib/db/seed';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getSupabaseCookieOptions, REMEMBER_ME_COOKIE } from '@/lib/supabase/session-cookies';
 import { recordAuditLog } from '@/lib/audit';
 import {
     loginSchema,
@@ -103,7 +105,15 @@ export async function loginAction(input: LoginInput): Promise<ActionResponse> {
         return { success: false, message: parsed.error.issues[0].message };
     }
 
-    const supabase = await createClient();
+    const rememberMe = parsed.data.rememberMe ?? true;
+    const cookieStore = await cookies();
+    cookieStore.set(REMEMBER_ME_COOKIE, rememberMe ? 'persistent' : 'session', {
+        ...getSupabaseCookieOptions(),
+        httpOnly: true,
+        ...(rememberMe ? { maxAge: 60 * 60 * 24 * 30 } : {}),
+    });
+
+    const supabase = await createClient({ rememberMe });
     const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -251,6 +261,8 @@ export async function resetPasswordDirectAction(
 export async function logoutAction(): Promise<void> {
     const supabase = await createClient();
     await supabase.auth.signOut();
+    const cookieStore = await cookies();
+    cookieStore.delete(REMEMBER_ME_COOKIE);
     revalidatePath('/', 'layout');
     redirect('/login');
 }

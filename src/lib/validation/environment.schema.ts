@@ -42,6 +42,7 @@ export const clientEnvironmentSchema = z.object({
     NEXT_PUBLIC_APP_URL: httpOriginSchema,
     NEXT_PUBLIC_SUPABASE_URL: httpOriginSchema,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required"),
+    NEXT_PUBLIC_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
 }).superRefine((values, context) => {
     if (values.NODE_ENV !== "production") return;
 

@@ -104,6 +104,9 @@ const clientEnv = clientEnvironmentSchema.safeParse({
 
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
         process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+
+    NEXT_PUBLIC_COOKIE_DOMAIN:
+        emptyToUndefined(process.env.NEXT_PUBLIC_COOKIE_DOMAIN),
 });
 
 if (!serverEnv.success) {

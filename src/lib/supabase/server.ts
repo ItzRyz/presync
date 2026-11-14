@@ -1,6 +1,10 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { applyRememberMeLifetime, REMEMBER_ME_COOKIE } from './session-cookies'
+import {
+  applyRememberMeLifetime,
+  getSupabaseCookieOptions,
+  REMEMBER_ME_COOKIE,
+} from './session-cookies'
 import { env } from '@/env'
 
 /**
@@ -15,6 +19,7 @@ export async function createClient(options?: { rememberMe?: boolean }) {
     env.NEXT_PUBLIC_SUPABASE_URL!,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: getSupabaseCookieOptions(),
       cookies: {
         getAll() {
           return cookieStore.getAll()

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { loginSchema, type LoginInput } from '@/lib/validation/auth.schema';
 import { loginAction } from '@/lib/actions/auth.actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Form,
@@ -21,6 +23,7 @@ import {
 
 export default function LoginPage() {
     const [isPending, setIsPending] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const form = useForm<LoginInput>({
         resolver: zodResolver(loginSchema),
@@ -29,8 +32,10 @@ export default function LoginPage() {
 
     async function onSubmit(values: LoginInput) {
         setIsPending(true);
+        setErrorMessage(null);
         const res = await loginAction(values);
         if (res && !res.success) {
+            setErrorMessage(res.message);
             toast.error(res.message);
             setIsPending(false);
         }
@@ -70,10 +75,17 @@ export default function LoginPage() {
                             name="password"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Password</FormLabel>
+                                    <div className="flex items-center justify-between">
+                                        <FormLabel>Password</FormLabel>
+                                        <Link
+                                            href="/reset-password"
+                                            className="text-xs font-medium text-primary hover:underline"
+                                        >
+                                            Lupa password?
+                                        </Link>
+                                    </div>
                                     <FormControl>
-                                        <Input
-                                            type="password"
+                                        <PasswordInput
                                             autoComplete="current-password"
                                             placeholder="Minimal 6 karakter"
                                             {...field}
@@ -102,16 +114,28 @@ export default function LoginPage() {
                                 </FormItem>
                             )}
                         />
+                        {errorMessage && (
+                            <div
+                                role="alert"
+                                className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                            >
+                                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                                <span>{errorMessage}</span>
+                            </div>
+                        )}
                         <Button type="submit" size="lg" className="w-full" disabled={isPending}>
                             {isPending ? 'Memverifikasi sesi...' : 'Masuk ke Dashboard'}
                         </Button>
-                        <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-                            <Link href="/register" className="font-medium text-foreground hover:underline">
-                                Daftar anggota baru
-                            </Link>
-                            <Link href="/reset-password" className="hover:text-foreground hover:underline">
-                                Reset password
-                            </Link>
+                        <div className="grid gap-2 border-t border-border pt-3 text-center">
+                            <p className="text-xs text-muted-foreground">Belum punya akun anggota?</p>
+                            <Button
+                                render={<Link href="/register" />}
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                            >
+                                Daftar Anggota Baru
+                            </Button>
                         </div>
                     </form>
                 </Form>

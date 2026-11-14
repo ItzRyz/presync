@@ -13,6 +13,7 @@ import { SessionToggleButton } from '@/components/classes/session-toggle-button'
 export const instant = false;
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const formatTime = (value: string) => value.slice(0, 5);
@@ -40,6 +41,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
         barcodeId: m.barcodeId,
         divisionName: m.division?.name ?? null,
     }));
+    const openSession = classData.sessions.find((s) => s.isOpen);
 
     return (
         <div className="grid gap-5">
@@ -72,7 +74,21 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                         <p className="pt-1 text-sm text-muted-foreground">{classData.description}</p>
                     )}
                 </div>
-                {canManage && classData.isActive && <CreateSessionDialog classId={classData.id} />}
+                {canManage && classData.isActive && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {openSession && (
+                            <Button
+                                render={<Link href={`/classes/scan?sessionId=${openSession.id}`} />}
+                                size="sm"
+                                className="gap-1.5"
+                            >
+                                <ScanLine className="size-3.5" aria-hidden="true" />
+                                Scan Sesi Aktif
+                            </Button>
+                        )}
+                        <CreateSessionDialog classId={classData.id} />
+                    </div>
+                )}
             </div>
 
             {classData.sessions.length === 0 ? (
@@ -93,65 +109,109 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                     )}
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="bg-muted/40">
-                                <TableHead className="w-[18%]">Tanggal</TableHead>
-                                <TableHead className="w-[32%]">Topik Pertemuan</TableHead>
-                                <TableHead className="w-[26%]">Kehadiran Peserta</TableHead>
-                                <TableHead className="w-[12%]">Status Sesi</TableHead>
-                                {canManage && <TableHead className="w-[12%] text-right">Aksi Sesi</TableHead>}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {classData.sessions.map((s) => (
-                                <TableRow key={s.id}>
-                                    <TableCell className="font-mono text-xs">
-                                        {s.sessionDate}
-                                    </TableCell>
-                                    <TableCell className="font-medium">{s.topic}</TableCell>
-                                    <TableCell>
-                                        <SessionAttendanceManager
-                                            sessionId={s.id}
-                                            sessionTopic={s.topic}
-                                            sessionDate={s.sessionDate}
-                                            attendances={s.attendances}
-                                            activeMembers={memberOptions}
-                                            canManage={canManage}
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant={s.isOpen ? 'default' : 'outline'}>
-                                            {s.isOpen ? 'Terbuka' : 'Ditutup'}
-                                        </Badge>
-                                    </TableCell>
+                <>
+                    <div className="grid gap-3 md:hidden">
+                        {classData.sessions.map((s) => (
+                            <Card key={s.id} className="grid gap-3 p-4 shadow-2xs">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="grid gap-1">
+                                        <p className="font-medium text-foreground">{s.topic}</p>
+                                        <p className="font-mono text-xs text-muted-foreground">
+                                            {s.sessionDate}
+                                        </p>
+                                    </div>
+                                    <Badge variant={s.isOpen ? 'default' : 'outline'}>
+                                        {s.isOpen ? 'Terbuka' : 'Ditutup'}
+                                    </Badge>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                                    <SessionAttendanceManager
+                                        sessionId={s.id}
+                                        sessionTopic={s.topic}
+                                        sessionDate={s.sessionDate}
+                                        attendances={s.attendances}
+                                        activeMembers={memberOptions}
+                                        canManage={canManage}
+                                    />
                                     {canManage && (
-                                        <TableCell className="text-right">
-                                            <div className="inline-flex items-center gap-1.5">
-                                                {s.isOpen && (
-                                                    <Button
-                                                        render={<Link href={`/classes/scan?sessionId=${s.id}`} />}
-                                                        variant="outline"
-                                                        size="xs"
-                                                        className="gap-1"
-                                                    >
-                                                        <ScanLine className="size-3" />
-                                                        Scan
-                                                    </Button>
-                                                )}
-                                                <SessionToggleButton
-                                                    sessionId={s.id}
-                                                    isOpen={s.isOpen}
-                                                />
-                                            </div>
-                                        </TableCell>
+                                        <>
+                                            {s.isOpen && (
+                                                <Button
+                                                    render={<Link href={`/classes/scan?sessionId=${s.id}`} />}
+                                                    size="sm"
+                                                    className="gap-1.5"
+                                                >
+                                                    <ScanLine className="size-3.5" aria-hidden="true" />
+                                                    Scan Presensi
+                                                </Button>
+                                            )}
+                                            <SessionToggleButton sessionId={s.id} isOpen={s.isOpen} />
+                                        </>
                                     )}
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+
+                    <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-2xs md:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-muted/40">
+                                    <TableHead className="w-[16%]">Tanggal</TableHead>
+                                    <TableHead className="w-[28%]">Topik Pertemuan</TableHead>
+                                    <TableHead className="w-[24%]">Kehadiran Peserta</TableHead>
+                                    <TableHead className="w-[12%]">Status Sesi</TableHead>
+                                    {canManage && <TableHead className="w-[20%] text-right">Aksi Sesi</TableHead>}
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                            </TableHeader>
+                            <TableBody>
+                                {classData.sessions.map((s) => (
+                                    <TableRow key={s.id}>
+                                        <TableCell className="font-mono text-xs">
+                                            {s.sessionDate}
+                                        </TableCell>
+                                        <TableCell className="font-medium">{s.topic}</TableCell>
+                                        <TableCell>
+                                            <SessionAttendanceManager
+                                                sessionId={s.id}
+                                                sessionTopic={s.topic}
+                                                sessionDate={s.sessionDate}
+                                                attendances={s.attendances}
+                                                activeMembers={memberOptions}
+                                                canManage={canManage}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant={s.isOpen ? 'default' : 'outline'}>
+                                                {s.isOpen ? 'Terbuka' : 'Ditutup'}
+                                            </Badge>
+                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="text-right">
+                                                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                    {s.isOpen && (
+                                                        <Button
+                                                            render={<Link href={`/classes/scan?sessionId=${s.id}`} />}
+                                                            size="sm"
+                                                            className="gap-1.5"
+                                                        >
+                                                            <ScanLine className="size-3.5" aria-hidden="true" />
+                                                            Scan Presensi
+                                                        </Button>
+                                                    )}
+                                                    <SessionToggleButton
+                                                        sessionId={s.id}
+                                                        isOpen={s.isOpen}
+                                                    />
+                                                </div>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </>
             )}
         </div>
     );

@@ -10,6 +10,7 @@ import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/validation/a
 import { resetPasswordDirectAction } from '@/lib/actions/auth.actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Form,
@@ -102,8 +103,7 @@ export default function ResetPasswordPage() {
                                 <FormItem>
                                     <FormLabel>Password Baru</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            type="password"
+                                        <PasswordInput
                                             autoComplete="new-password"
                                             placeholder="Minimal 6 karakter"
                                             {...field}
@@ -120,8 +120,7 @@ export default function ResetPasswordPage() {
                                 <FormItem>
                                     <FormLabel>Konfirmasi Password Baru</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            type="password"
+                                        <PasswordInput
                                             autoComplete="new-password"
                                             placeholder="Ulangi password baru"
                                             {...field}

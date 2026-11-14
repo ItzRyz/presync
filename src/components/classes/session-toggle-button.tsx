@@ -1,6 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
+import { Lock, LockOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { setSessionOpenAction } from '@/lib/actions/class.actions';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,12 @@ export function SessionToggleButton({ sessionId, isOpen }: { sessionId: string; 
     }
 
     return (
-        <Button size="sm" variant={isOpen ? 'destructive' : 'outline'} onClick={toggle} disabled={isPending}>
+        <Button size="sm" variant="outline" onClick={toggle} disabled={isPending} className="gap-1.5">
+            {isOpen ? (
+                <Lock className="size-3.5" aria-hidden="true" />
+            ) : (
+                <LockOpen className="size-3.5" aria-hidden="true" />
+            )}
             {isPending ? 'Memproses...' : isOpen ? 'Tutup Sesi' : 'Buka Sesi'}
         </Button>
     );

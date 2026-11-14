@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { CalendarDays, CheckCircle2, Layers, Radio, ScanLine } from 'lucide-react';
+import { ArrowRight, CalendarDays, CheckCircle2, Layers, Radio, ScanLine } from 'lucide-react';
 import {
     getActiveSemester,
     listBatches,
@@ -10,7 +9,7 @@ import {
     listOpenSessions,
     listSemesters,
 } from '@/lib/db/queries';
-import { getCurrentUserWithRoles, hasAnyRole, requireMenuAccess } from '@/lib/rbac';
+import { hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
 import { CloneClassButton } from '@/components/classes/clone-class-button';
 import { CreateClassDialog } from '@/components/classes/create-class-dialog';
@@ -206,84 +205,172 @@ export default async function ClassesPage({
                     )}
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="bg-muted/40">
-                                <TableHead className="w-[32%]">Nama Kelas</TableHead>
-                                <TableHead className="w-[20%]">Divisi</TableHead>
-                                <TableHead className="w-[24%]">Jadwal Mingguan</TableHead>
-                                <TableHead className="w-[14%]">Status</TableHead>
-                                {canManage && <TableHead className="w-[10%] text-right">Aksi</TableHead>}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {classList.map((c) => (
-                                <TableRow key={c.id}>
-                                    <TableCell>
+                <>
+                    <div className="grid gap-3 md:hidden">
+                        {classList.map((c) => (
+                            <Card key={c.id} className="grid gap-3 p-4 shadow-2xs">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="grid gap-1">
                                         <Link
                                             href={`/classes/${c.id}`}
-                                            className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                                            className="font-heading text-base font-semibold text-foreground hover:text-primary"
                                         >
                                             {c.name}
                                         </Link>
-                                        <div className="mt-1 flex flex-wrap gap-1">
-                                            {c.semester && (
-                                                <Badge variant="outline" className="text-[10px]">
-                                                    {c.semester.name}
-                                                </Badge>
-                                            )}
-                                            {c.batch && (
-                                                <Badge variant="outline" className="text-[10px] font-mono">
-                                                    Batch {c.batch.code}
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        {c.description && (
-                                            <span className="mt-1 block text-xs text-muted-foreground">
-                                                {c.description}
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant="secondary">{c.division.name}</Badge>
-                                    </TableCell>
-                                    <TableCell className="font-mono text-xs">
-                                        {DAY_LABELS[c.dayOfWeek]}, {formatTime(c.startTime)} -{' '}
-                                        {formatTime(c.endTime)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant={c.isActive ? 'default' : 'outline'}>
-                                            {c.isActive ? 'Aktif' : 'Diarsipkan'}
+                                        <p className="font-mono text-xs text-muted-foreground">
+                                            {DAY_LABELS[c.dayOfWeek]}, {formatTime(c.startTime)} -{' '}
+                                            {formatTime(c.endTime)}
+                                        </p>
+                                    </div>
+                                    <Badge variant={c.isActive ? 'default' : 'outline'}>
+                                        {c.isActive ? 'Aktif' : 'Diarsipkan'}
+                                    </Badge>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    <Badge variant="secondary">{c.division.name}</Badge>
+                                    {c.semester && (
+                                        <Badge variant="outline" className="text-[10px]">
+                                            {c.semester.name}
                                         </Badge>
-                                    </TableCell>
+                                    )}
+                                    {c.batch && (
+                                        <Badge variant="outline" className="text-[10px] font-mono">
+                                            Batch {c.batch.code}
+                                        </Badge>
+                                    )}
+                                </div>
+                                {c.description && (
+                                    <p className="text-xs text-muted-foreground">{c.description}</p>
+                                )}
+                                <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+                                    <Button
+                                        render={<Link href={`/classes/${c.id}`} />}
+                                        size="sm"
+                                        className="flex-1 gap-1.5"
+                                    >
+                                        Lihat Sesi
+                                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                                    </Button>
                                     {canManage && (
-                                        <TableCell className="text-right">
-                                            <div className="inline-flex items-center justify-end gap-1.5">
-                                                {(!c.isActive || (activeSemester && c.semesterId && c.semesterId !== activeSemester.id)) && (
-                                                    <CloneClassButton classId={c.id} />
+                                        <>
+                                            {(!c.isActive ||
+                                                (activeSemester &&
+                                                    c.semesterId &&
+                                                    c.semesterId !== activeSemester.id)) && (
+                                                <CloneClassButton classId={c.id} />
+                                            )}
+                                            <EditClassDialog
+                                                classItem={{
+                                                    id: c.id,
+                                                    name: c.name,
+                                                    description: c.description,
+                                                    divisionId: c.divisionId,
+                                                    dayOfWeek: c.dayOfWeek,
+                                                    startTime: c.startTime,
+                                                    endTime: c.endTime,
+                                                    isActive: c.isActive,
+                                                }}
+                                                divisions={divisionOptions}
+                                            />
+                                        </>
+                                    )}
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+
+                    <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-2xs md:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-muted/40">
+                                    <TableHead className="w-[30%]">Nama Kelas</TableHead>
+                                    <TableHead className="w-[18%]">Divisi</TableHead>
+                                    <TableHead className="w-[20%]">Jadwal Mingguan</TableHead>
+                                    <TableHead className="w-[12%]">Status</TableHead>
+                                    <TableHead className="w-[20%] text-right">Aksi</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {classList.map((c) => (
+                                    <TableRow key={c.id}>
+                                        <TableCell>
+                                            <Link
+                                                href={`/classes/${c.id}`}
+                                                className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                                            >
+                                                {c.name}
+                                            </Link>
+                                            <div className="mt-1 flex flex-wrap gap-1">
+                                                {c.semester && (
+                                                    <Badge variant="outline" className="text-[10px]">
+                                                        {c.semester.name}
+                                                    </Badge>
                                                 )}
-                                                <EditClassDialog
-                                                    classItem={{
-                                                        id: c.id,
-                                                        name: c.name,
-                                                        description: c.description,
-                                                        divisionId: c.divisionId,
-                                                        dayOfWeek: c.dayOfWeek,
-                                                        startTime: c.startTime,
-                                                        endTime: c.endTime,
-                                                        isActive: c.isActive,
-                                                    }}
-                                                    divisions={divisionOptions}
-                                                />
+                                                {c.batch && (
+                                                    <Badge variant="outline" className="text-[10px] font-mono">
+                                                        Batch {c.batch.code}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            {c.description && (
+                                                <span className="mt-1 block text-xs text-muted-foreground">
+                                                    {c.description}
+                                                </span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant="secondary">{c.division.name}</Badge>
+                                        </TableCell>
+                                        <TableCell className="font-mono text-xs">
+                                            {DAY_LABELS[c.dayOfWeek]}, {formatTime(c.startTime)} -{' '}
+                                            {formatTime(c.endTime)}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant={c.isActive ? 'default' : 'outline'}>
+                                                {c.isActive ? 'Aktif' : 'Diarsipkan'}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                <Button
+                                                    render={<Link href={`/classes/${c.id}`} />}
+                                                    size="sm"
+                                                    className="gap-1.5"
+                                                >
+                                                    Lihat Sesi
+                                                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                                                </Button>
+                                                {canManage && (
+                                                    <>
+                                                        {(!c.isActive ||
+                                                            (activeSemester &&
+                                                                c.semesterId &&
+                                                                c.semesterId !== activeSemester.id)) && (
+                                                            <CloneClassButton classId={c.id} />
+                                                        )}
+                                                        <EditClassDialog
+                                                            classItem={{
+                                                                id: c.id,
+                                                                name: c.name,
+                                                                description: c.description,
+                                                                divisionId: c.divisionId,
+                                                                dayOfWeek: c.dayOfWeek,
+                                                                startTime: c.startTime,
+                                                                endTime: c.endTime,
+                                                                isActive: c.isActive,
+                                                            }}
+                                                            divisions={divisionOptions}
+                                                        />
+                                                    </>
+                                                )}
                                             </div>
                                         </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </>
             )}
         </div>
     );

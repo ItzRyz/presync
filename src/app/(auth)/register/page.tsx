@@ -9,6 +9,7 @@ import { registerSchema, type RegisterInput } from '@/lib/validation/auth.schema
 import { registerAction } from '@/lib/actions/auth.actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Form,
@@ -129,8 +130,7 @@ export default function RegisterPage() {
                                 <FormItem>
                                     <FormLabel>Password</FormLabel>
                                     <FormControl>
-                                        <Input
-                                            type="password"
+                                        <PasswordInput
                                             autoComplete="new-password"
                                             placeholder="Minimal 6 karakter"
                                             {...field}

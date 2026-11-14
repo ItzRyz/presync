@@ -21,6 +21,36 @@ import {
     type UpdateUserAdminInput,
 } from '@/lib/validation/admin.schema';
 
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function generateUniqueBarcodeId(
+    tx: DbTransaction,
+    year2d: string,
+    prefix: string
+): Promise<string> {
+    await tx.execute(sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`);
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const seqResult = await tx.execute<{ seq: string }>(
+            sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
+        );
+        const seq3d = seqResult.rows[0]?.seq;
+        const candidate = seq3d
+            ? `ISC${year2d}${prefix}${seq3d}`
+            : `ISC${year2d}${prefix}${String(Date.now()).slice(-4)}`;
+
+        const existing = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.barcodeId, candidate))
+            .limit(1);
+
+        if (existing.length === 0) {
+            return candidate;
+        }
+    }
+    throw new Error('Gagal menghasilkan ID ISC unik setelah beberapa percobaan.');
+}
+
 export async function createUserAdminAction(
     input: CreateUserAdminInput
 ): Promise<ActionResponse> {
@@ -83,53 +113,69 @@ export async function createUserAdminAction(
         }
 
         const newUserId = createdAuth.user.id;
+        const normalizedEmail = parsed.data.email.toLowerCase();
         const year2d = String(new Date().getFullYear()).slice(-2);
 
-        await db.transaction(async (tx) => {
-            let barcodeId = customBarcodeId;
-            if (!barcodeId) {
-                const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
+        try {
+            await db.transaction(async (tx) => {
+                const barcodeId =
+                    customBarcodeId || (await generateUniqueBarcodeId(tx, year2d, prefix));
 
-                await tx.execute(
-                    sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
-                );
-                const seqResult = await tx.execute<{ seq: string }>(
-                    sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
-                );
-                const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
-                barcodeId = `ISC${year2d}${prefix}${seq3d}`;
-            }
+                const [matchedBatch] = await tx
+                    .select({ id: batches.id })
+                    .from(batches)
+                    .where(eq(batches.code, parsed.data.batch))
+                    .limit(1);
 
-            const [matchedBatch] = await tx
-                .select({ id: batches.id })
-                .from(batches)
-                .where(eq(batches.code, parsed.data.batch))
-                .limit(1);
+                // Trigger on_auth_user_created dapat membuat baris users lebih dulu; upsert agar idempoten.
+                await tx
+                    .insert(users)
+                    .values({
+                        id: newUserId,
+                        email: normalizedEmail,
+                        fullName: parsed.data.fullName,
+                        barcodeId,
+                        batch: parsed.data.batch,
+                        batchId: matchedBatch?.id ?? null,
+                        divisionId: parsed.data.divisionId ?? null,
+                        isActive: true,
+                    })
+                    .onConflictDoUpdate({
+                        target: users.id,
+                        set: {
+                            email: normalizedEmail,
+                            fullName: parsed.data.fullName,
+                            barcodeId,
+                            batch: parsed.data.batch,
+                            batchId: matchedBatch?.id ?? null,
+                            divisionId: parsed.data.divisionId ?? null,
+                            isActive: true,
+                        },
+                    });
 
-            await tx.insert(users).values({
-                id: newUserId,
-                email: parsed.data.email.toLowerCase(),
-                fullName: parsed.data.fullName,
-                barcodeId,
-                batch: parsed.data.batch,
-                batchId: matchedBatch?.id ?? null,
-                divisionId: parsed.data.divisionId ?? null,
-                isActive: true,
-            });
+                if (parsed.data.roleCodes.length > 0) {
+                    const targetRoles = await tx
+                        .select({ id: roles.id })
+                        .from(roles)
+                        .where(inArray(roles.code, parsed.data.roleCodes));
 
-            if (parsed.data.roleCodes.length > 0) {
-                const targetRoles = await tx
-                    .select({ id: roles.id })
-                    .from(roles)
-                    .where(inArray(roles.code, parsed.data.roleCodes));
-
-                if (targetRoles.length > 0) {
-                    await tx
-                        .insert(userRoles)
-                        .values(targetRoles.map((r) => ({ userId: newUserId, roleId: r.id })));
+                    if (targetRoles.length > 0) {
+                        await tx.delete(userRoles).where(eq(userRoles.userId, newUserId));
+                        await tx
+                            .insert(userRoles)
+                            .values(targetRoles.map((r) => ({ userId: newUserId, roleId: r.id })))
+                            .onConflictDoNothing();
+                    }
                 }
+            });
+        } catch (dbErr) {
+            try {
+                await supabaseAdmin.auth.admin.deleteUser(newUserId);
+            } catch {
+                // ignore rollback failure
             }
-        });
+            throw dbErr;
+        }
 
         await recordAuditLog({
             actor: { id: actor.id, name: actor.fullName, email: actor.email },
@@ -849,34 +895,45 @@ export async function bulkImportUsersAction(
             // Generate barcode id unik jika ID ISC tidak diisi di Excel
             try {
                 await db.transaction(async (tx) => {
-                    let barcodeId = customBarcodeRaw;
-                    if (!barcodeId) {
-                        const [{ totalUsers }] = await tx.select({ totalUsers: count() }).from(users);
-                        const seqResult = await tx.execute<{ seq: string }>(
-                            sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
-                        );
-                        const seq3d = seqResult.rows[0]?.seq ?? String(totalUsers + 1).padStart(3, '0');
-                        barcodeId = `ISC${year2d}${prefix}${seq3d}`;
-                    }
+                    const barcodeId =
+                        customBarcodeRaw || (await generateUniqueBarcodeId(tx, year2d, prefix));
 
-                    await tx.insert(users).values({
-                        id: newUserId,
-                        email,
-                        fullName,
-                        barcodeId,
-                        batch,
-                        batchId: resolvedBatchId,
-                        divisionId: divId,
-                        isActive: true,
-                    });
+                    await tx
+                        .insert(users)
+                        .values({
+                            id: newUserId,
+                            email,
+                            fullName,
+                            barcodeId,
+                            batch,
+                            batchId: resolvedBatchId,
+                            divisionId: divId,
+                            isActive: true,
+                        })
+                        .onConflictDoUpdate({
+                            target: users.id,
+                            set: {
+                                email,
+                                fullName,
+                                barcodeId,
+                                batch,
+                                batchId: resolvedBatchId,
+                                divisionId: divId,
+                                isActive: true,
+                            },
+                        });
 
                     if (targetRoleIds.length > 0) {
-                        await tx.insert(userRoles).values(
-                            targetRoleIds.map((rId) => ({
-                                userId: newUserId,
-                                roleId: rId,
-                            }))
-                        );
+                        await tx.delete(userRoles).where(eq(userRoles.userId, newUserId));
+                        await tx
+                            .insert(userRoles)
+                            .values(
+                                targetRoleIds.map((rId) => ({
+                                    userId: newUserId,
+                                    roleId: rId,
+                                }))
+                            )
+                            .onConflictDoNothing();
                     }
                 });
 

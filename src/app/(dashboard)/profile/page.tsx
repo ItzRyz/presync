@@ -70,6 +70,7 @@ export default async function ProfilePage() {
                                 fullName={user.fullName}
                                 email={user.email}
                                 barcodeId={user.barcodeId}
+                                batch={user.batch}
                                 divisionName={user.division?.name ?? null}
                                 roles={user.roles}
                             />

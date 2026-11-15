@@ -996,3 +996,38 @@ export async function bulkImportUsersAction(
         };
     }
 }
+
+export async function recordBulkCodeExportAuditAction(input: {
+    mode: 'zip' | 'print';
+    content: 'card' | 'qr' | 'barcode';
+    format: 'png' | 'svg' | 'pdf';
+    count: number;
+    targetMode: 'selected' | 'filtered';
+}): Promise<ActionResponse> {
+    try {
+        const actor = await requireRoles(['ADMIN']);
+
+        await recordAuditLog({
+            actor: { id: actor.id, name: actor.fullName, email: actor.email },
+            module: 'USERS',
+            action: 'EXPORT',
+            entityType: 'member_codes',
+            summary: `Bulk export ${input.count} kartu/kode anggota (${input.mode.toUpperCase()} · ${input.content} · ${input.format.toUpperCase()})`,
+            afterData: {
+                mode: input.mode,
+                content: input.content,
+                format: input.format,
+                count: input.count,
+                targetMode: input.targetMode,
+            },
+        });
+
+        return { success: true, message: 'Audit export tercatat.' };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Gagal mencatat audit export.',
+        };
+    }
+}

@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import type { RoleCode } from '@/lib/rbac';
 import { CreateUserDialog } from '@/components/admin/create-user-dialog';
+import { BulkExportCodesDialog } from '@/components/admin/bulk-export-codes-dialog';
 import { BulkImportUsersDialog } from '@/components/admin/bulk-import-users-dialog';
 import { EditUserDialog } from '@/components/admin/edit-user-dialog';
+import { ExportUserCodeDialog } from '@/components/admin/export-user-code-dialog';
 import { DeleteUserDialog } from '@/components/admin/delete-user-dialog';
 import { RoleManagerDialog } from '@/components/admin/role-manager-dialog';
 import { UserRoleDialog } from '@/components/admin/user-role-dialog';
@@ -156,6 +158,49 @@ export function UsersTableClient({
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
     const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+    const filteredExportUsers = useMemo(
+        () =>
+            filtered.map((u) => ({
+                id: u.id,
+                fullName: u.fullName,
+                barcodeId: u.barcodeId,
+                divisionName: u.division?.name ?? null,
+                batch: u.batch,
+            })),
+        [filtered]
+    );
+
+    const selectedExportUsers = useMemo(
+        () => filteredExportUsers.filter((u) => selectedIds.has(u.id)),
+        [filteredExportUsers, selectedIds]
+    );
+
+    const allFilteredSelected =
+        filtered.length > 0 && filtered.every((u) => selectedIds.has(u.id));
+
+    function toggleSelectAllFiltered() {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (allFilteredSelected) {
+                for (const u of filtered) next.delete(u.id);
+            } else {
+                for (const u of filtered) next.add(u.id);
+            }
+            return next;
+        });
+    }
+
+    function toggleSelectUser(userId: string) {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(userId)) next.delete(userId);
+            else next.add(userId);
+            return next;
+        });
+    }
 
     const activeUsersCount = users.filter((u) => u.isActive).length;
     const adminCount = users.filter((u) => u.userRoles.some((ur) => ur.role.code === 'ADMIN')).length;
@@ -307,6 +352,10 @@ export function UsersTableClient({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <BulkExportCodesDialog
+                            selectedUsers={selectedExportUsers}
+                            filteredUsers={filteredExportUsers}
+                        />
                         <RoleManagerDialog roles={roles} />
                         <BulkImportUsersDialog />
                         <CreateUserDialog divisions={divisions} roles={roles} batches={batches} />
@@ -319,6 +368,15 @@ export function UsersTableClient({
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/40">
+                            <TableHead className="w-10">
+                                <input
+                                    type="checkbox"
+                                    aria-label="Pilih semua pengguna sesuai filter"
+                                    checked={allFilteredSelected}
+                                    onChange={toggleSelectAllFiltered}
+                                    className="h-4 w-4 rounded border-border accent-primary"
+                                />
+                            </TableHead>
                             <TableHead>Nama Lengkap & Email</TableHead>
                             <TableHead>ID ISC</TableHead>
                             <TableHead>Batch</TableHead>
@@ -332,7 +390,7 @@ export function UsersTableClient({
                         {paginated.length === 0 ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={7}
+                                    colSpan={8}
                                     className="py-10 text-center text-xs text-muted-foreground"
                                 >
                                     Tidak ada pengguna yang cocok dengan filter pencarian.
@@ -343,6 +401,15 @@ export function UsersTableClient({
                                 const userRolesList = u.userRoles.map((ur) => ur.role.code as RoleCode);
                                 return (
                                     <TableRow key={u.id}>
+                                        <TableCell>
+                                            <input
+                                                type="checkbox"
+                                                aria-label={`Pilih ${u.fullName}`}
+                                                checked={selectedIds.has(u.id)}
+                                                onChange={() => toggleSelectUser(u.id)}
+                                                className="h-4 w-4 rounded border-border accent-primary"
+                                            />
+                                        </TableCell>
                                         <TableCell>
                                             <span className="font-medium text-foreground">{u.fullName}</span>
                                             <span className="block text-xs text-muted-foreground">
@@ -378,6 +445,16 @@ export function UsersTableClient({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                <ExportUserCodeDialog
+                                                    user={{
+                                                        fullName: u.fullName,
+                                                        email: u.email,
+                                                        barcodeId: u.barcodeId,
+                                                        batch: u.batch,
+                                                        divisionName: u.division?.name ?? null,
+                                                        roles: userRolesList,
+                                                    }}
+                                                />
                                                 <EditUserDialog
                                                     user={{
                                                         id: u.id,

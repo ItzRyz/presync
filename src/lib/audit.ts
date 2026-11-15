@@ -18,6 +18,7 @@ export type AuditAction =
     | 'UPDATE'
     | 'DELETE'
     | 'IMPORT'
+    | 'EXPORT'
     | 'LOGIN'
     | 'REGISTER'
     | 'RESET_PASSWORD'

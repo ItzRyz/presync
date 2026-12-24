@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { seedInitialData } from '@/lib/db/seed';
@@ -14,10 +14,8 @@ import { recordAuditLog } from '@/lib/audit';
 import {
     loginSchema,
     registerSchema,
-    resetPasswordSchema,
     type LoginInput,
     type RegisterInput,
-    type ResetPasswordInput,
 } from '@/lib/validation/auth.schema';
 
 export type ActionResponse = {
@@ -200,62 +198,6 @@ export async function registerAction(input: RegisterInput): Promise<ActionRespon
 
     revalidatePath('/', 'layout');
     redirect('/dashboard');
-}
-
-export async function resetPasswordDirectAction(
-    input: ResetPasswordInput
-): Promise<ActionResponse> {
-    const parsed = resetPasswordSchema.safeParse(input);
-    if (!parsed.success) {
-        return { success: false, message: parsed.error.issues[0].message };
-    }
-
-    const normalizedBarcode = parsed.data.barcodeId.trim().toUpperCase();
-
-    const existingUser = await db.query.users.findFirst({
-        where: and(
-            eq(users.email, parsed.data.email),
-            eq(users.barcodeId, normalizedBarcode)
-        ),
-    });
-
-    if (!existingUser) {
-        return {
-            success: false,
-            message: 'Email dan Kode Anggota (Barcode ID) tidak cocok atau tidak terdaftar.',
-        };
-    }
-
-    if (!existingUser.isActive) {
-        return {
-            success: false,
-            message: 'Akun ini sedang dinonaktifkan. Hubungi Administrator.',
-        };
-    }
-
-    const supabaseAdmin = createAdminClient();
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
-        password: parsed.data.newPassword,
-    });
-
-    if (error) {
-        return { success: false, message: 'Gagal memperbarui password: ' + error.message };
-    }
-
-    await recordAuditLog({
-        actor: {
-            id: existingUser.id,
-            name: existingUser.fullName,
-            email: existingUser.email,
-        },
-        module: 'AUTH',
-        action: 'RESET_PASSWORD',
-        entityType: 'user',
-        entityId: existingUser.id,
-        summary: `Reset password langsung untuk ${existingUser.email} (${existingUser.barcodeId})`,
-    });
-
-    return { success: true, message: 'Password berhasil diperbarui. Silakan login.' };
 }
 
 export async function logoutAction(): Promise<void> {

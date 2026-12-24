@@ -63,7 +63,7 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 4. Klik **Masuk** untuk menuju **Dashboard**.
 
 ### 3. Lupa Kata Sandi
-- Jika lupa kata sandi, klik **Lupa kata sandi?** di halaman Masuk (`/reset-password`), lalu ikuti petunjuk pemulihan akun atau hubungi pengurus pada bagian [Kontak Bantuan](#kontak-bantuan--pengurus).
+- Jika lupa kata sandi, hubungi pengurus melalui bagian [Kontak Bantuan](#kontak-bantuan--pengurus). Administrator akan mengatur ulang kata sandi Anda.
 
 ---
 

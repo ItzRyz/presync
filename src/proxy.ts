@@ -8,7 +8,7 @@ import {
     REMEMBER_ME_COOKIE,
 } from '@/lib/supabase/session-cookies';
 
-const PUBLIC_ROUTES = ['/login', '/register', '/reset-password'];
+const PUBLIC_ROUTES = ['/login', '/register'];
 
 export async function proxy(request: NextRequest) {
     let supabaseResponse = NextResponse.next({ request });

@@ -77,12 +77,9 @@ export default function LoginPage() {
                                 <FormItem>
                                     <div className="flex items-center justify-between">
                                         <FormLabel>Password</FormLabel>
-                                        <Link
-                                            href="/reset-password"
-                                            className="text-xs font-medium text-primary hover:underline"
-                                        >
-                                            Lupa password?
-                                        </Link>
+                                        <span className="text-xs text-muted-foreground">
+                                            Lupa password? Hubungi pengurus ISC.
+                                        </span>
                                     </div>
                                     <FormControl>
                                         <PasswordInput

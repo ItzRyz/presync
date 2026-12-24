@@ -1,5 +1,6 @@
 // src/lib/rbac.ts
 import { cache } from 'react';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
@@ -12,7 +13,7 @@ import {
   userRoles,
   users,
 } from '@/lib/db/schema';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth';
 import { CACHE_KEYS, CACHE_TTL, getOrSetCache } from '@/lib/cache/redis';
 
 export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER' | (string & {});
@@ -32,18 +33,13 @@ export interface AuthUserWithRoles {
 }
 
 export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles | null> => {
-  const supabase = await createClient();
-  const { data: claimsData, error } = await supabase.auth.getClaims();
-
-  let userId = claimsData?.claims?.sub;
-  if (error || !userId) {
-    const {
-      data: { user: authUser },
-      error: userError,
-    } = await supabase.auth.getUser();
-    if (userError || !authUser) return null;
-    userId = authUser.id;
-  }
+  // Perpanjangan sesi dilakukan di proxy, karena render tidak bisa menulis cookie.
+  const session = await auth.api.getSession({
+    headers: await headers(),
+    query: { disableRefresh: true },
+  });
+  if (!session) return null;
+  const userId = session.user.id;
 
   const rows = await db
     .select({

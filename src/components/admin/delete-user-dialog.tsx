@@ -53,7 +53,7 @@ export function DeleteUserDialog({
                 <DialogHeader>
                     <DialogTitle>Hapus Pengguna: {fullName}</DialogTitle>
                     <DialogDescription>
-                        Apakah Anda yakin ingin menghapus akun <span className="font-semibold text-foreground">{fullName}</span> ({barcodeId})? Tindakan ini akan menghapus data di database dan Supabase Auth secara permanen.
+                        Apakah Anda yakin ingin menghapus akun <span className="font-semibold text-foreground">{fullName}</span> ({barcodeId})? Tindakan ini akan menghapus data dan akses login secara permanen.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter className="gap-2 sm:gap-0">

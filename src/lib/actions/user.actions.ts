@@ -2,11 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
-import { count, eq, inArray, sql } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
+import { authSessions, batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createAccount, setAccountPassword } from '@/lib/accounts';
 import { recordAuditLog } from '@/lib/audit';
 import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import type { ActionResponse } from './auth.actions';
@@ -20,36 +20,6 @@ import {
     type CreateUserAdminInput,
     type UpdateUserAdminInput,
 } from '@/lib/validation/admin.schema';
-
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function generateUniqueBarcodeId(
-    tx: DbTransaction,
-    year2d: string,
-    prefix: string
-): Promise<string> {
-    await tx.execute(sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`);
-    for (let attempt = 0; attempt < 20; attempt++) {
-        const seqResult = await tx.execute<{ seq: string }>(
-            sql`SELECT LPAD(NEXTVAL('public.isc_member_barcode_seq')::TEXT, 3, '0') AS seq`
-        );
-        const seq3d = seqResult.rows[0]?.seq;
-        const candidate = seq3d
-            ? `ISC${year2d}${prefix}${seq3d}`
-            : `ISC${year2d}${prefix}${String(Date.now()).slice(-4)}`;
-
-        const existing = await tx
-            .select({ id: users.id })
-            .from(users)
-            .where(eq(users.barcodeId, candidate))
-            .limit(1);
-
-        if (existing.length === 0) {
-            return candidate;
-        }
-    }
-    throw new Error('Gagal menghasilkan ID ISC unik setelah beberapa percobaan.');
-}
 
 export async function createUserAdminAction(
     input: CreateUserAdminInput
@@ -95,87 +65,29 @@ export async function createUserAdminAction(
             if (div.length > 0) prefix = div[0].prefixCode;
         }
 
-        const supabaseAdmin = createAdminClient();
-        const { data: createdAuth, error: authError } = await supabaseAdmin.auth.admin.createUser({
-            email: parsed.data.email.toLowerCase(),
-            password: parsed.data.password,
-            email_confirm: true,
-            user_metadata: {
-                full_name: parsed.data.fullName,
-            },
-        });
+        await db.transaction(async (tx) => {
+            const [matchedBatch] = await tx
+                .select({ id: batches.id })
+                .from(batches)
+                .where(eq(batches.code, parsed.data.batch))
+                .limit(1);
+            const targetRoles = await tx
+                .select({ id: roles.id })
+                .from(roles)
+                .where(inArray(roles.code, parsed.data.roleCodes));
 
-        if (authError || !createdAuth.user) {
-            return {
-                success: false,
-                message: 'Gagal membuat akun Supabase: ' + (authError?.message ?? 'Unknown error'),
-            };
-        }
-
-        const newUserId = createdAuth.user.id;
-        const normalizedEmail = parsed.data.email.toLowerCase();
-        const year2d = String(new Date().getFullYear()).slice(-2);
-
-        try {
-            await db.transaction(async (tx) => {
-                const barcodeId =
-                    customBarcodeId || (await generateUniqueBarcodeId(tx, year2d, prefix));
-
-                const [matchedBatch] = await tx
-                    .select({ id: batches.id })
-                    .from(batches)
-                    .where(eq(batches.code, parsed.data.batch))
-                    .limit(1);
-
-                // Trigger on_auth_user_created dapat membuat baris users lebih dulu; upsert agar idempoten.
-                await tx
-                    .insert(users)
-                    .values({
-                        id: newUserId,
-                        email: normalizedEmail,
-                        fullName: parsed.data.fullName,
-                        barcodeId,
-                        batch: parsed.data.batch,
-                        batchId: matchedBatch?.id ?? null,
-                        divisionId: parsed.data.divisionId ?? null,
-                        isActive: true,
-                    })
-                    .onConflictDoUpdate({
-                        target: users.id,
-                        set: {
-                            email: normalizedEmail,
-                            fullName: parsed.data.fullName,
-                            barcodeId,
-                            batch: parsed.data.batch,
-                            batchId: matchedBatch?.id ?? null,
-                            divisionId: parsed.data.divisionId ?? null,
-                            isActive: true,
-                        },
-                    });
-
-                if (parsed.data.roleCodes.length > 0) {
-                    const targetRoles = await tx
-                        .select({ id: roles.id })
-                        .from(roles)
-                        .where(inArray(roles.code, parsed.data.roleCodes));
-
-                    if (targetRoles.length > 0) {
-                        await tx.delete(userRoles).where(eq(userRoles.userId, newUserId));
-                        await tx
-                            .insert(userRoles)
-                            .values(targetRoles.map((r) => ({ userId: newUserId, roleId: r.id })))
-                            .onConflictDoNothing();
-                    }
-                }
+            await createAccount(tx, {
+                email: parsed.data.email,
+                fullName: parsed.data.fullName,
+                password: parsed.data.password,
+                batch: parsed.data.batch,
+                batchId: matchedBatch?.id,
+                divisionId: parsed.data.divisionId,
+                divisionPrefix: prefix,
+                barcodeId: customBarcodeId,
+                roleIds: targetRoles.map((role) => role.id),
             });
-        } catch (dbErr) {
-            try {
-                await supabaseAdmin.auth.admin.deleteUser(newUserId);
-            } catch {
-                // ignore rollback failure
-            }
-            throw dbErr;
-        }
+        });
 
         await recordAuditLog({
             actor: { id: actor.id, name: actor.fullName, email: actor.email },
@@ -235,15 +147,15 @@ export async function updateUserAdminAction(
             }
         }
 
-        // Jika email diubah, sinkronkan ke Supabase Auth
-        if (parsed.data.email.toLowerCase() !== existing.email.toLowerCase()) {
-            const supabaseAdmin = createAdminClient();
-            const { error: updateAuthErr } = await supabaseAdmin.auth.admin.updateUserById(
-                existing.id,
-                { email: parsed.data.email.toLowerCase(), email_confirm: true }
-            );
-            if (updateAuthErr) {
-                return { success: false, message: 'Gagal update email Supabase: ' + updateAuthErr.message };
+        const normalizedEmail = parsed.data.email.toLowerCase();
+        if (normalizedEmail !== existing.email) {
+            const [dupEmail] = await db
+                .select({ id: users.id })
+                .from(users)
+                .where(eq(users.email, normalizedEmail))
+                .limit(1);
+            if (dupEmail) {
+                return { success: false, message: 'Email sudah digunakan oleh pengguna lain.' };
             }
         }
 
@@ -324,16 +236,8 @@ export async function deleteUserAdminAction(
             return { success: false, message: 'Pengguna tidak ditemukan.' };
         }
 
-        // Hapus dari database (cascade delete user_roles)
+        // Role, password, dan sesi ikut terhapus (cascade)
         await db.delete(users).where(eq(users.id, parsed.data.userId));
-
-        // Hapus dari Supabase Auth
-        try {
-            const supabaseAdmin = createAdminClient();
-            await supabaseAdmin.auth.admin.deleteUser(parsed.data.userId);
-        } catch {
-            // Lanjutkan jika auth sudah terhapus
-        }
 
         await recordAuditLog({
             actor: { id: admin.id, name: admin.fullName, email: admin.email },
@@ -389,6 +293,9 @@ export async function toggleUserActiveStatusAction(
         if (!updated) {
             return { success: false, message: 'Pengguna tidak ditemukan.' };
         }
+        if (!updated.isActive) {
+            await db.delete(authSessions).where(eq(authSessions.userId, targetUserId));
+        }
 
         await recordAuditLog({
             actor: { id: admin.id, name: admin.fullName, email: admin.email },
@@ -441,17 +348,7 @@ export async function adminResetUserPasswordAction(
             return { success: false, message: 'Pengguna tidak ditemukan.' };
         }
 
-        const supabaseAdmin = createAdminClient();
-        const { error } = await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
-            password: newPassword,
-        });
-
-        if (error) {
-            return {
-                success: false,
-                message: 'Gagal mereset password: ' + error.message,
-            };
-        }
+        await db.transaction((tx) => setAccountPassword(tx, existingUser.id, newPassword));
 
         await recordAuditLog({
             actor: { id: actor.id, name: actor.fullName, email: actor.email },
@@ -698,16 +595,9 @@ export async function bulkImportUsersAction(
             roleCodeMap.set(r.code.toUpperCase(), r.id);
         }
 
-        const supabaseAdmin = createAdminClient();
-        const year2d = String(new Date().getFullYear()).slice(-2);
-
         let successCount = 0;
         const errors: { row: number; email: string; reason: string }[] = [];
         const seenBarcodes = new Set<string>();
-
-        await db.execute(
-            sql`CREATE SEQUENCE IF NOT EXISTS public.isc_member_barcode_seq START 1`
-        );
 
         for (let i = 0; i < rawRows.length; i++) {
             const rowNumber = i + 2; // header baris 1
@@ -873,78 +763,22 @@ export async function bulkImportUsersAction(
                 targetRoleIds.push(roleCodeMap.get('MEMBER')!);
             }
 
-            // Buat akun di Supabase Auth
-            const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
-                email,
-                password,
-                email_confirm: true,
-                user_metadata: { full_name: fullName },
-            });
-
-            if (authErr || !authData.user) {
-                errors.push({
-                    row: rowNumber,
-                    email,
-                    reason: authErr?.message ?? 'Gagal membuat akun Supabase Auth',
-                });
-                continue;
-            }
-
-            const newUserId = authData.user.id;
-
-            // Generate barcode id unik jika ID ISC tidak diisi di Excel
             try {
-                await db.transaction(async (tx) => {
-                    const barcodeId =
-                        customBarcodeRaw || (await generateUniqueBarcodeId(tx, year2d, prefix));
-
-                    await tx
-                        .insert(users)
-                        .values({
-                            id: newUserId,
-                            email,
-                            fullName,
-                            barcodeId,
-                            batch,
-                            batchId: resolvedBatchId,
-                            divisionId: divId,
-                            isActive: true,
-                        })
-                        .onConflictDoUpdate({
-                            target: users.id,
-                            set: {
-                                email,
-                                fullName,
-                                barcodeId,
-                                batch,
-                                batchId: resolvedBatchId,
-                                divisionId: divId,
-                                isActive: true,
-                            },
-                        });
-
-                    if (targetRoleIds.length > 0) {
-                        await tx.delete(userRoles).where(eq(userRoles.userId, newUserId));
-                        await tx
-                            .insert(userRoles)
-                            .values(
-                                targetRoleIds.map((rId) => ({
-                                    userId: newUserId,
-                                    roleId: rId,
-                                }))
-                            )
-                            .onConflictDoNothing();
-                    }
-                });
-
+                await db.transaction((tx) =>
+                    createAccount(tx, {
+                        email,
+                        fullName,
+                        password,
+                        batch,
+                        batchId: resolvedBatchId,
+                        divisionId: divId,
+                        divisionPrefix: prefix,
+                        barcodeId: customBarcodeRaw,
+                        roleIds: targetRoleIds,
+                    })
+                );
                 successCount++;
             } catch (dbErr) {
-                // Rollback auth jika db gagal
-                try {
-                    await supabaseAdmin.auth.admin.deleteUser(newUserId);
-                } catch {
-                    // ignore
-                }
                 errors.push({
                     row: rowNumber,
                     email,

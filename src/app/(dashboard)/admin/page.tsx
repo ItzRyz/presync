@@ -8,6 +8,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { getAdminOverviewStats } from '@/lib/db/queries';
+import { requireMenuAccess } from '@/lib/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 export const instant = false;
 
 export default async function AdminOverviewPage() {
+    await requireMenuAccess('admin.console');
     const stats = await getAdminOverviewStats();
 
     const maxMembersInDivision = Math.max(

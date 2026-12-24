@@ -102,7 +102,7 @@ export function CreateUserDialog({
                 <DialogHeader>
                     <DialogTitle>Tambah Pengguna Baru</DialogTitle>
                     <DialogDescription>
-                        Akun akan dibuat langsung di database & Supabase Auth dengan barcode ID otomatis.
+                        Akun akan dibuat langsung dengan barcode ID otomatis.
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-3 py-2">

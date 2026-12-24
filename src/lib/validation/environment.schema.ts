@@ -40,22 +40,16 @@ export const postgresConnectionUrlSchema = z.string().trim().min(1).superRefine(
 export const clientEnvironmentSchema = z.object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     NEXT_PUBLIC_APP_URL: httpOriginSchema,
-    NEXT_PUBLIC_SUPABASE_URL: httpOriginSchema,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required"),
-    NEXT_PUBLIC_COOKIE_DOMAIN: z.string().trim().min(1).optional(),
 }).superRefine((values, context) => {
     if (values.NODE_ENV !== "production") return;
 
-    for (const key of ["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_SUPABASE_URL"] as const) {
-        const url = new URL(values[key]);
-        const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-
-        if (url.protocol !== "https:" && !isLoopback) {
-            context.addIssue({
-                code: "custom",
-                path: [key],
-                message: "Must use HTTPS in production.",
-            });
-        }
+    const url = new URL(values.NEXT_PUBLIC_APP_URL);
+    const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (url.protocol !== "https:" && !isLoopback) {
+        context.addIssue({
+            code: "custom",
+            path: ["NEXT_PUBLIC_APP_URL"],
+            message: "Must use HTTPS in production.",
+        });
     }
 });

@@ -2,14 +2,14 @@ import { Redis } from '@upstash/redis';
 import { env } from '@/env';
 
 export const CACHE_KEYS = {
-    APP_MENUS: 'presync:v1:app_menus',
-    ACTIVE_SEMESTER: 'presync:v1:active_semester',
-    DIVISIONS: 'presync:v1:divisions',
-    BATCHES: 'presync:v1:batches',
-    session: (sessionId: string) => `presync:v1:session:${sessionId}`,
-    barcode: (code: string) => `presync:v1:barcode:${code}`,
+    APP_MENUS: 'presync:v2:app_menus',
+    ACTIVE_SEMESTER: 'presync:v2:active_semester',
+    DIVISIONS: 'presync:v2:divisions',
+    BATCHES: 'presync:v2:batches',
+    session: (sessionId: string) => `presync:v2:session:${sessionId}`,
+    barcode: (code: string) => `presync:v2:barcode:${code}`,
     scanDedupe: (sessionId: string, code: string) =>
-        `presync:v1:scan_dedupe:${sessionId}:${code}`,
+        `presync:v2:scan_dedupe:${sessionId}:${code}`,
 } as const;
 
 export const CACHE_TTL = {

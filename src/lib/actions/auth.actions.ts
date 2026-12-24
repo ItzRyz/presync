@@ -1,10 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-import { getSupabaseCookieOptions, REMEMBER_ME_COOKIE } from '@/lib/supabase/session-cookies';
+import { isAPIError } from 'better-auth/api';
+import { auth } from '@/lib/auth';
+import {
+    clearLoginAttempts,
+    LOGIN_WINDOW_MINUTES,
+    registerLoginAttempt,
+} from '@/lib/login-throttle';
 import { recordAuditLog } from '@/lib/audit';
 import {
     loginSchema,
@@ -22,35 +27,43 @@ export async function loginAction(input: LoginInput): Promise<ActionResponse> {
         return { success: false, message: parsed.error.issues[0].message };
     }
 
-    const rememberMe = parsed.data.rememberMe ?? true;
-    const cookieStore = await cookies();
-    cookieStore.set(REMEMBER_ME_COOKIE, rememberMe ? 'persistent' : 'session', {
-        ...getSupabaseCookieOptions(),
-        httpOnly: true,
-        ...(rememberMe ? { maxAge: 60 * 60 * 24 * 30 } : {}),
-    });
-
-    const supabase = await createClient({ rememberMe });
-    const { data: authData, error } = await supabase.auth.signInWithPassword({
-        email: parsed.data.email,
-        password: parsed.data.password,
-    });
-
-    if (error) {
-        return { success: false, message: 'Email atau password salah.' };
+    const email = parsed.data.email.toLowerCase();
+    if (!(await registerLoginAttempt(email))) {
+        return {
+            success: false,
+            message: `Terlalu banyak percobaan. Coba lagi dalam ${LOGIN_WINDOW_MINUTES} menit.`,
+        };
     }
 
+    let user;
+    try {
+        ({ user } = await auth.api.signInEmail({
+            body: {
+                email,
+                password: parsed.data.password,
+                rememberMe: parsed.data.rememberMe ?? true,
+            },
+            headers: await headers(),
+        }));
+    } catch (error) {
+        if (!isAPIError(error)) throw error;
+        return {
+            success: false,
+            message:
+                error.status === 'FORBIDDEN'
+                    ? 'Akun ini dinonaktifkan. Hubungi pengurus ISC.'
+                    : 'Email atau password salah.',
+        };
+    }
+    await clearLoginAttempts(email);
+
     await recordAuditLog({
-        actor: {
-            id: authData.user?.id,
-            name: (authData.user?.user_metadata?.full_name as string | undefined) ?? parsed.data.email,
-            email: parsed.data.email,
-        },
+        actor: { id: user.id, name: user.name, email },
         module: 'AUTH',
         action: 'LOGIN',
         entityType: 'user',
-        entityId: authData.user?.id,
-        summary: `Login berhasil (${parsed.data.email})`,
+        entityId: user.id,
+        summary: `Login berhasil (${email})`,
     });
 
     revalidatePath('/', 'layout');
@@ -58,10 +71,7 @@ export async function loginAction(input: LoginInput): Promise<ActionResponse> {
 }
 
 export async function logoutAction(): Promise<void> {
-    const supabase = await createClient();
-    await supabase.auth.signOut();
-    const cookieStore = await cookies();
-    cookieStore.delete(REMEMBER_ME_COOKIE);
+    await auth.api.signOut({ headers: await headers() });
     revalidatePath('/', 'layout');
     redirect('/login');
 }

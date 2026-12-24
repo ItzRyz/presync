@@ -40,16 +40,7 @@ const serverSchema = z.object({
         z.coerce.number().int().min(1).max(50).default(3)
     ),
 
-    SUPABASE_SERVICE_ROLE_KEY: z
-        .string({
-            message:
-                "SUPABASE_SERVICE_ROLE_KEY wajib diisi di .env.local (Supabase Dashboard -> Settings -> API -> service_role)",
-        })
-        .trim()
-        .min(
-            1,
-            "SUPABASE_SERVICE_ROLE_KEY wajib diisi di .env.local (Supabase Dashboard -> Settings -> API -> service_role)"
-        ),
+    BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET minimal 32 karakter"),
 
     CRON_SECRET: z.preprocess(
         emptyToUndefined,
@@ -81,8 +72,7 @@ const serverEnv = serverSchema.safeParse({
     DIRECT_URL: process.env.DIRECT_URL,
     DATABASE_POOL_MAX: process.env.DATABASE_POOL_MAX,
 
-    SUPABASE_SERVICE_ROLE_KEY:
-        process.env.SUPABASE_SERVICE_ROLE_KEY,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
 
     CRON_SECRET:
         process.env.CRON_SECRET,
@@ -98,15 +88,6 @@ const clientEnv = clientEnvironmentSchema.safeParse({
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_APP_URL:
         process.env.NEXT_PUBLIC_APP_URL,
-
-    NEXT_PUBLIC_SUPABASE_URL:
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-
-    NEXT_PUBLIC_COOKIE_DOMAIN:
-        emptyToUndefined(process.env.NEXT_PUBLIC_COOKIE_DOMAIN),
 });
 
 if (!serverEnv.success) {

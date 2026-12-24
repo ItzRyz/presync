@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createAccount } from '@/lib/accounts';
 import { db } from './client';
-import { roles, userRoles, users } from './schema';
+import { roles, userRoles } from './schema';
 
 /** Membuat admin pertama. Admin berikutnya ditambahkan lewat panel admin. */
 async function createFirstAdmin() {
@@ -14,7 +14,11 @@ async function createFirstAdmin() {
         throw new Error('Pemakaian: bun run db:create-admin <email> <nama lengkap>');
     }
 
-    const [adminRole] = await db.select({ id: roles.id }).from(roles).where(eq(roles.code, 'ADMIN'));
+    const defaultRoles = await db
+        .select({ id: roles.id, code: roles.code })
+        .from(roles)
+        .where(inArray(roles.code, ['ADMIN', 'MEMBER']));
+    const adminRole = defaultRoles.find((role) => role.code === 'ADMIN');
     if (!adminRole) throw new Error('Role ADMIN belum ada. Jalankan "bun run db:setup" dulu.');
 
     const existingAdmins = await db
@@ -27,25 +31,14 @@ async function createFirstAdmin() {
     }
 
     const password = randomBytes(12).toString('base64url');
-    const supabaseAdmin = createAdminClient();
-    const { data, error } = await supabaseAdmin.auth.admin.createUser({
-        email: email.data,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: fullName },
-    });
-    if (error || !data.user) throw new Error(`Gagal membuat akun: ${error?.message}`);
-
-    const userId = data.user.id;
-    try {
-        // Baris users dibuat oleh trigger on_auth_user_created.
-        const [profile] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
-        if (!profile) throw new Error('Trigger akun belum terpasang. Jalankan "bun run db:setup" dulu.');
-        await db.insert(userRoles).values({ userId, roleId: adminRole.id });
-    } catch (err) {
-        await supabaseAdmin.auth.admin.deleteUser(userId);
-        throw err;
-    }
+    await db.transaction((tx) =>
+        createAccount(tx, {
+            email: email.data,
+            fullName,
+            password,
+            roleIds: defaultRoles.map((role) => role.id),
+        })
+    );
 
     console.log(`Admin ${email.data} dibuat.\nPassword sementara: ${password}\nGanti di halaman Profil setelah masuk.`);
 }

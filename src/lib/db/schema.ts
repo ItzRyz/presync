@@ -11,6 +11,7 @@ import {
   time,
   timestamp,
   pgEnum,
+  pgSequence,
   jsonb,
   primaryKey,
   uniqueIndex,
@@ -110,10 +111,17 @@ export const batchSemesters = pgTable(
 export const users = pgTable(
   'users',
   {
-    id: uuid('id').primaryKey(), // Sinkron 1:1 dengan auth.users Supabase
+    id: uuid('id').defaultRandom().primaryKey(),
     email: varchar('email', { length: 255 }).notNull().unique(),
     fullName: varchar('full_name', { length: 255 }).notNull(),
-    
+    // Kolom bawaan better-auth; tabel ini sekaligus tabel user-nya.
+    emailVerified: boolean('email_verified').default(true).notNull(),
+    image: text('image'),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+
     // Kode Alfanumerik tanpa simbol (Contoh: "ISC2601009") - Sangat optimal untuk Barcode Code 128B/128C & QR
     barcodeId: varchar('barcode_id', { length: 32 }).notNull().unique(),
     batch: varchar('batch', { length: 20 }).default('01').notNull(),
@@ -132,6 +140,72 @@ export const users = pgTable(
     index('idx_users_batch').on(table.batch),
   ]
 );
+
+// Nomor urut anggota pada barcode_id.
+export const memberBarcodeSeq = pgSequence('isc_member_barcode_seq', { startWith: 1 });
+
+// Tabel better-auth
+export const authSessions = pgTable(
+  'auth_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    token: text('token').notNull().unique(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_auth_sessions_user_id').on(table.userId)]
+);
+
+export const authAccounts = pgTable(
+  'auth_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    password: text('password'),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    scope: text('scope'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_auth_accounts_provider').on(table.providerId, table.accountId),
+    index('idx_auth_accounts_user_id').on(table.userId),
+  ]
+);
+
+export const authVerifications = pgTable(
+  'auth_verifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_auth_verifications_identifier').on(table.identifier)]
+);
+
+// Pembatas percobaan login per email
+export const loginAttempts = pgTable('login_attempts', {
+  email: varchar('email', { length: 255 }).primaryKey(),
+  attempts: integer('attempts').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+});
 
 export const roles = pgTable('roles', {
   id: uuid('id').defaultRandom().primaryKey(),

@@ -1,13 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { unstable_rethrow } from 'next/navigation';
+import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
-import { createClient } from '@/lib/supabase/server';
+import { auth } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
@@ -53,11 +55,6 @@ export async function updateOwnProfileAction(input: {
             .set({ fullName: parsed.data.fullName })
             .where(eq(users.id, user.id));
 
-        const supabase = await createClient();
-        await supabase.auth.updateUser({
-            data: { full_name: parsed.data.fullName },
-        });
-
         await recordAuditLog({
             actor: { id: user.id, name: user.fullName, email: user.email },
             module: 'PROFILE',
@@ -99,27 +96,20 @@ export async function changeOwnPasswordAction(input: {
             return { success: false, message: parsed.error.issues[0].message };
         }
 
-        const supabase = await createClient();
-
-        // Verifikasi password saat ini sebelum mengizinkan penggantian
-        const { error: verifyError } = await supabase.auth.signInWithPassword({
-            email: user.email,
-            password: parsed.data.currentPassword,
-        });
-
-        if (verifyError) {
-            return { success: false, message: 'Password saat ini tidak sesuai.' };
-        }
-
-        const { error: updateError } = await supabase.auth.updateUser({
-            password: parsed.data.newPassword,
-        });
-
-        if (updateError) {
-            return {
-                success: false,
-                message: 'Gagal memperbarui password: ' + updateError.message,
-            };
+        try {
+            await auth.api.changePassword({
+                body: {
+                    currentPassword: parsed.data.currentPassword,
+                    newPassword: parsed.data.newPassword,
+                    revokeOtherSessions: true,
+                },
+                headers: await headers(),
+            });
+        } catch (error) {
+            if (isAPIError(error) && error.body?.code === 'INVALID_PASSWORD') {
+                return { success: false, message: 'Password saat ini tidak sesuai.' };
+            }
+            throw error;
         }
 
         await recordAuditLog({

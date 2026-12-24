@@ -24,7 +24,6 @@
 .DS_Store
 *.pem
 *.crt
-supabase/prod-ca-2021.crt
 /docs
 
 # debug

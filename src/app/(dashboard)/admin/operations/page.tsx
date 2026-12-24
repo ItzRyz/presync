@@ -5,12 +5,14 @@ import {
     listAdminClassesWithStats,
     listAdminSessionsRecent,
 } from '@/lib/db/queries';
+import { requireMenuAccess } from '@/lib/rbac';
 import { OperationsClient } from '@/components/admin/operations-client';
 
 export const instant = false;
 
 export default async function AdminOperationsPage() {
     await connection();
+    await requireMenuAccess('admin.operations');
 
     const [classes, sessions, attendances, cashTransactions] = await Promise.all([
         listAdminClassesWithStats(),

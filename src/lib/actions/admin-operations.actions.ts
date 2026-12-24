@@ -13,6 +13,7 @@ import {
     divisions,
     users,
 } from '@/lib/db/schema';
+import { lockCashLedger } from '@/lib/db/cash-ledger';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
 import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
@@ -607,6 +608,7 @@ export async function deleteCashTransactionAdminAction(
         }
 
         await db.transaction(async (tx) => {
+            await lockCashLedger(tx);
             await tx.delete(cashTransactions).where(eq(cashTransactions.id, transactionId));
 
             // Rekalkulasi balance_before dan balance_after secara berurutan kronologis
@@ -617,7 +619,7 @@ export async function deleteCashTransactionAdminAction(
                     amount: cashTransactions.amount,
                 })
                 .from(cashTransactions)
-                .orderBy(asc(cashTransactions.transactionDate), asc(cashTransactions.id));
+                .orderBy(asc(cashTransactions.seq));
 
             let runningBalance = 0;
             for (const item of remaining) {

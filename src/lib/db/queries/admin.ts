@@ -141,7 +141,7 @@ export async function getAdminOverviewStats() {
                 transactionDate: cashTransactions.transactionDate,
             })
             .from(cashTransactions)
-            .orderBy(desc(cashTransactions.transactionDate))
+            .orderBy(desc(cashTransactions.seq))
             .limit(4),
     ]);
 
@@ -306,7 +306,7 @@ export async function listAdminCashTransactionsRecent(limit = 100) {
         })
         .from(cashTransactions)
         .leftJoin(users, eq(cashTransactions.memberId, users.id))
-        .orderBy(desc(cashTransactions.transactionDate))
+        .orderBy(desc(cashTransactions.seq))
         .limit(limit);
 }
 

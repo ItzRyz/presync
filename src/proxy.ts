@@ -8,7 +8,7 @@ import {
     REMEMBER_ME_COOKIE,
 } from '@/lib/supabase/session-cookies';
 
-const PUBLIC_ROUTES = ['/login', '/register'];
+const PUBLIC_ROUTES = ['/login'];
 
 export async function proxy(request: NextRequest) {
     let supabaseResponse = NextResponse.next({ request });
@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(url);
     }
 
-    // Redirect ke /dashboard jika sudah login tapi membuka halaman login/register
+    // Redirect ke /dashboard jika sudah login tapi membuka halaman login
     if (isAuthenticated && isPublicRoute) {
         const url = request.nextUrl.clone();
         url.pathname = '/dashboard';

@@ -6,6 +6,7 @@ import {
     listSemesters,
 } from '@/lib/db/queries';
 import { getAllowedMenuKeysForUser, requireMenuAccess } from '@/lib/rbac';
+import { wibDateKey } from '@/lib/wib';
 import { SemesterBatchFilter } from '@/components/classes/semester-batch-filter';
 import { FinanceDashboardClient } from '@/components/finance/finance-dashboard-client';
 
@@ -39,7 +40,7 @@ export default async function FinanceDashboardPage({
             if (tx.semesterId) {
                 if (tx.semesterId !== selectedSemesterId) return false;
             } else if (selectedSemesterObj) {
-                const txDate = tx.transactionDate.slice(0, 10);
+                const txDate = wibDateKey(tx.transactionDate);
                 if (txDate < selectedSemesterObj.startDate || txDate > selectedSemesterObj.endDate) {
                     return false;
                 }
@@ -57,7 +58,7 @@ export default async function FinanceDashboardPage({
     let carryOverBalance = 0;
     if (selectedSemesterId !== 'ALL' && selectedSemesterObj) {
         const priorTxs = data.transactions.filter((tx) => {
-            const txDate = tx.transactionDate.slice(0, 10);
+            const txDate = wibDateKey(tx.transactionDate);
             if (tx.semesterId && tx.semesterId === selectedSemesterId) return false;
             return txDate < selectedSemesterObj.startDate;
         });

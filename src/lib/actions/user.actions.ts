@@ -720,7 +720,7 @@ export async function bulkImportUsersAction(
                 row['Email'] ?? row['email'] ?? ''
             ).trim().toLowerCase();
             const password = String(
-                row['Password'] ?? row['password'] ?? 'isc123456'
+                row['Password'] ?? row['password'] ?? ''
             ).trim();
             const batchRaw = String(
                 row['Batch'] ?? row['batch'] ?? row['Angkatan'] ?? ''
@@ -754,7 +754,7 @@ export async function bulkImportUsersAction(
             }
 
             if (password.length < 6) {
-                errors.push({ row: rowNumber, email, reason: 'Password minimal 6 karakter' });
+                errors.push({ row: rowNumber, email, reason: 'Password wajib diisi, minimal 6 karakter' });
                 continue;
             }
 

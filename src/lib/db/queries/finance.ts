@@ -1,12 +1,13 @@
 import { asc, desc, eq, sql } from "drizzle-orm";
 
+import { wibMonthKey } from "@/lib/wib";
 import { db } from "../client";
 import { cashTransactions, divisions, users } from "../schema";
 
 export async function listCashTransactions(typeFilter?: "IN" | "OUT") {
     return db.query.cashTransactions.findMany({
         where: typeFilter ? eq(cashTransactions.type, typeFilter) : undefined,
-        orderBy: [desc(cashTransactions.transactionDate), desc(cashTransactions.id)],
+        orderBy: desc(cashTransactions.seq),
         limit: 200,
         with: {
             member: {
@@ -31,7 +32,7 @@ export type MonthlyLedgerRow = {
 export async function getGeneralLedgerSummary() {
     // Urutkan kronologis dari awal untuk rekapitulasi bulanan & verifikasi running balance.
     const rows = await db.query.cashTransactions.findMany({
-        orderBy: [asc(cashTransactions.transactionDate), asc(cashTransactions.id)],
+        orderBy: asc(cashTransactions.seq),
         with: {
             member: { columns: { fullName: true, barcodeId: true } },
             recorder: { columns: { fullName: true } },
@@ -49,10 +50,7 @@ export async function getGeneralLedgerSummary() {
             totalOut += row.amount;
         }
 
-        const dateObj = new Date(row.transactionDate);
-        const year = dateObj.getFullYear();
-        const month = String(dateObj.getMonth() + 1).padStart(2, "0");
-        const monthKey = `${year}-${month}`;
+        const monthKey = wibMonthKey(row.transactionDate);
 
         const existing = monthlyMap.get(monthKey) ?? {
             monthKey,
@@ -124,7 +122,7 @@ export async function getFinanceDashboardData() {
             })
             .from(cashTransactions)
             .leftJoin(users, eq(cashTransactions.memberId, users.id))
-            .orderBy(asc(cashTransactions.transactionDate), asc(cashTransactions.id)),
+            .orderBy(asc(cashTransactions.seq)),
         db
             .select({ count: sql<number>`count(*)::int` })
             .from(users)
@@ -182,9 +180,7 @@ export type RecentDuesTransactionRow = {
 };
 
 export async function getFinanceDuesWorkspaceData() {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth();
+    const currentMonth = wibMonthKey(new Date());
 
     const [activeMembers, allUsersRows, txRows] = await Promise.all([
         db
@@ -219,7 +215,7 @@ export async function getFinanceDuesWorkspaceData() {
                 transactionDate: cashTransactions.transactionDate,
             })
             .from(cashTransactions)
-            .orderBy(desc(cashTransactions.transactionDate), desc(cashTransactions.id)),
+            .orderBy(desc(cashTransactions.seq)),
     ]);
 
     const userMap = new Map<string, { fullName: string; barcodeId: string }>();
@@ -240,7 +236,7 @@ export async function getFinanceDuesWorkspaceData() {
 
     for (const row of txRows) {
         const d = new Date(row.transactionDate);
-        if (d.getFullYear() === currentYear && d.getMonth() === currentMonth) {
+        if (wibMonthKey(d) === currentMonth) {
             thisMonthTxCount += 1;
             if (row.type === "IN") {
                 thisMonthIn += row.amount;

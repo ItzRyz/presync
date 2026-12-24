@@ -10,6 +10,8 @@
     "db:push": "drizzle-kit push",
     "db:seed": "bun run src/lib/db/seed.ts",
     "db:setup": "bun run db:push && bun run db:seed",
+    "db:create-admin": "bun run src/lib/db/create-admin.ts",
+    "test": "bun test",
     "db:check": "bun run src/lib/db/check.ts"
   },
   "dependencies": {

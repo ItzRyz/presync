@@ -11,7 +11,7 @@ import { ensureDefaultBatches } from './queries/admin';
 
 /**
  * Seed idempoten untuk 3 Divisi + 4 Role serta sequence dasar.
- * Aman dipanggil dari runtime (mis. fallback registrasi).
+ * Aman dipanggil berulang.
  */
 export async function seedInitialData() {
     await db

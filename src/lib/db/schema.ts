@@ -5,6 +5,7 @@ import {
   varchar,
   text,
   integer,
+  serial,
   boolean,
   date,
   time,
@@ -236,6 +237,8 @@ export const cashTransactions = pgTable(
   'cash_transactions',
   {
     id: uuid('id').defaultRandom().primaryKey(),
+    // Urutan pencatatan; saldo berjalan mengikuti kolom ini, bukan transaction_date.
+    seq: serial('seq').notNull(),
     memberId: uuid('member_id').references(() => users.id, { onDelete: 'set null' }),
     recordedBy: uuid('recorded_by')
       .notNull()
@@ -250,6 +253,7 @@ export const cashTransactions = pgTable(
     transactionDate: timestamp('transaction_date', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    uniqueIndex('uq_cash_tx_seq').on(table.seq),
     index('idx_cash_tx_date').on(table.transactionDate),
     index('idx_cash_tx_type').on(table.type),
     index('idx_cash_tx_member').on(table.memberId),

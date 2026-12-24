@@ -35,6 +35,7 @@ import { Card } from '@/components/ui/card';
 import { ExportCsvButton } from '@/components/ui/export-csv-button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { wibMonthKey } from '@/lib/wib';
 
 type PeriodOption = '1M' | '3M' | '6M' | '1Y' | 'ALL';
 type CategoryFilter = 'ALL' | 'IN' | 'OUT';
@@ -165,8 +166,7 @@ export function FinanceDashboardClient({
         >();
 
         for (const tx of filteredTransactions) {
-            const d = new Date(tx.transactionDate);
-            const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const monthKey = wibMonthKey(tx.transactionDate);
             const entry = map.get(monthKey) ?? {
                 monthKey,
                 label: formatMonthLabel(monthKey),
@@ -227,14 +227,12 @@ export function FinanceDashboardClient({
 
     // Current month member dues compliance gauge
     const duesCompliance = useMemo(() => {
-        const refYear = referenceDate.getFullYear();
-        const refMonth = referenceDate.getMonth();
+        const refMonth = wibMonthKey(referenceDate);
         const paidMemberIds = new Set<string>();
 
         for (const tx of transactions) {
             if (tx.type !== 'IN' || !tx.memberId) continue;
-            const d = new Date(tx.transactionDate);
-            if (d.getFullYear() === refYear && d.getMonth() === refMonth) {
+            if (wibMonthKey(tx.transactionDate) === refMonth) {
                 paidMemberIds.add(tx.memberId);
             }
         }

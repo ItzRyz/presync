@@ -9,7 +9,7 @@
 ## Daftar Isi
 1. [Apa Itu PreSync?](#apa-itu-presync)
 2. [Peran Pengguna & Hak Akses](#peran-pengguna--hak-akses)
-3. [Mulai Cepat (Daftar, Masuk, & Lupa Kata Sandi)](#mulai-cepat-daftar-masuk--lupa-kata-sandi)
+3. [Mulai Cepat (Akun, Masuk, & Lupa Kata Sandi)](#mulai-cepat-akun-masuk--lupa-kata-sandi)
 4. [Panduan Fitur Utama](#panduan-fitur-utama)
    - [Dashboard](#1-dashboard)
    - [Profil & Kartu Anggota (QR / Barcode)](#2-profil--kartu-anggota-qr--barcode)
@@ -49,12 +49,12 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 
 ---
 
-## Mulai Cepat (Daftar, Masuk, & Lupa Kata Sandi)
+## Mulai Cepat (Akun, Masuk, & Lupa Kata Sandi)
 
-### 1. Mendaftar Akun Baru
-1. Buka [https://presentsync.vercel.app](https://presentsync.vercel.app) lalu pilih **Daftar**.
-2. Isi **Nama Lengkap**, **Email**, **Divisi** (*Web Development*, *UI/UX*, atau *Machine Learning*), dan **Kata Sandi**.
-3. Setelah mendaftar, akun Anda otomatis mendapatkan peran **Anggota** dan **ID ISC** beserta kartu QR/Barcode.
+### 1. Mendapatkan Akun
+1. Akun dibuat oleh Administrator. Minta pengurus mendaftarkan Anda dengan **Nama Lengkap**, **Email**, dan **Divisi** (*Web Development*, *UI/UX*, atau *Machine Learning*).
+2. Pengurus memberikan **Kata Sandi** awal. Ganti kata sandi itu di halaman **Profil** setelah masuk.
+3. Akun Anda otomatis mendapatkan **ID ISC** beserta kartu QR/Barcode.
 
 ### 2. Masuk ke Aplikasi
 1. Buka halaman **Masuk** (`/login`).
@@ -113,7 +113,7 @@ Modul keuangan menjaga transparansi dana ISC:
 ### 5. Panel Admin
 *(Khusus Administrator)*
 Melalui menu **Konsol Admin (`/admin`)**, pengurus inti dapat mengelola keseluruhan sistem:
-- **Pengguna & Role (`/admin/users`, `/admin/roles`)**: Menambah anggota baru, mengimpor data anggota massal via Excel, mengaktifkan/menonaktifkan akun, serta mengatur peran pengguna.
+- **Pengguna & Role (`/admin/users`, `/admin/roles`)**: Menambah anggota baru, mengimpor data anggota massal via Excel (kolom **Password** wajib diisi), mengaktifkan/menonaktifkan akun, serta mengatur peran pengguna.
 - **Divisi & Batch (`/admin/divisions`, `/admin/batches`)**: Mengelola daftar divisi dan angkatan (*Batch Reguler* berdurasi 1,5 semester maupun *Batch ICC / sub-batch* berdurasi 2 bulan).
 - **Master Semester (`/admin/semesters`)**: Menentukan **Semester Aktif** yang sedang berjalan. Saat periode berganti, data lama otomatis terarsip rapi sehingga tetap bisa dilihat kapan saja lewat filter semester.
 - **Hak Akses Menu (`/admin/permissions`)**: Mengatur menu apa saja yang boleh diakses tiap peran atau pengguna tertentu.

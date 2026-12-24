@@ -2,9 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
-import { desc, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { cashTransactions } from '@/lib/db/schema';
+import { appendCashEntries } from '@/lib/db/cash-ledger';
 import { requireRoles, type RoleCode } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
@@ -12,9 +11,6 @@ import { recordCashTransactionSchema } from '@/lib/validation/finance.schema';
 import type { ActionResponse } from '@/lib/actions/auth.actions';
 
 const FINANCE_ROLES: RoleCode[] = ['ADMIN', 'TREASURER'];
-
-// Kunci transaksi eksklusif level Postgres untuk menjaga urutan mutasi saldo kas.
-const LEDGER_ADVISORY_LOCK_KEY = 918273;
 
 export async function recordCashTransactionAction(
     _prev: ActionResponse | null,
@@ -40,36 +36,17 @@ export async function recordCashTransactionAction(
         const activeSemester = await getActiveSemester();
 
         await db.transaction(async (tx) => {
-            // Serialisasi penuh seluruh mutasi kas, termasuk saat tabel masih kosong.
-            await tx.execute(sql`SELECT pg_advisory_xact_lock(${LEDGER_ADVISORY_LOCK_KEY})`);
-
-            const [latestTx] = await tx
-                .select({ balanceAfter: cashTransactions.balanceAfter })
-                .from(cashTransactions)
-                .orderBy(desc(cashTransactions.transactionDate), desc(cashTransactions.id))
-                .limit(1)
-                .for('update');
-
-            const balanceBefore = latestTx ? latestTx.balanceAfter : 0;
-            const balanceAfter = type === 'IN' ? balanceBefore + amount : balanceBefore - amount;
-
-            if (balanceAfter < 0) {
-                throw new Error(
-                    `Saldo kas tidak mencukupi (Saldo saat ini: Rp ${balanceBefore.toLocaleString('id-ID')}).`
-                );
-            }
-
-            await tx.insert(cashTransactions).values({
-                memberId: type === 'IN' ? (memberId ?? null) : null,
-                recordedBy: operator.id,
-                semesterId: activeSemester?.id ?? null,
-                type,
-                category,
-                amount,
-                balanceBefore,
-                balanceAfter,
-                description,
-            });
+            await appendCashEntries(tx, [
+                {
+                    memberId: type === 'IN' ? (memberId ?? null) : null,
+                    recordedBy: operator.id,
+                    semesterId: activeSemester?.id ?? null,
+                    type,
+                    category,
+                    amount,
+                    description,
+                },
+            ]);
         });
 
         revalidatePath('/finance');
@@ -136,34 +113,18 @@ export async function recordBatchDuesAction(input: {
         const activeSemester = await getActiveSemester();
 
         await db.transaction(async (tx) => {
-            await tx.execute(sql`SELECT pg_advisory_xact_lock(${LEDGER_ADVISORY_LOCK_KEY})`);
-
-            const [latestTx] = await tx
-                .select({ balanceAfter: cashTransactions.balanceAfter })
-                .from(cashTransactions)
-                .orderBy(desc(cashTransactions.transactionDate), desc(cashTransactions.id))
-                .limit(1)
-                .for('update');
-
-            let runningBalance = latestTx ? latestTx.balanceAfter : 0;
-
-            for (const memberId of uniqueMemberIds) {
-                const balanceBefore = runningBalance;
-                const balanceAfter = balanceBefore + input.amount;
-                runningBalance = balanceAfter;
-
-                await tx.insert(cashTransactions).values({
+            await appendCashEntries(
+                tx,
+                uniqueMemberIds.map((memberId) => ({
                     memberId,
                     recordedBy: operator.id,
                     semesterId: activeSemester?.id ?? null,
-                    type: 'IN',
+                    type: 'IN' as const,
                     category: input.category || 'Iuran Kas Rutin',
                     amount: input.amount,
-                    balanceBefore,
-                    balanceAfter,
                     description,
-                });
-            }
+                }))
+            );
         });
 
         revalidatePath('/finance');

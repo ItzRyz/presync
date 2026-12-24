@@ -107,7 +107,7 @@ export function BulkImportUsersDialog() {
                 <DialogHeader>
                     <DialogTitle>Import Pengguna Massal via Excel</DialogTitle>
                     <DialogDescription>
-                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password, Batch (contoh: 03, 3.5, 03-ICC), Divisi, dan Role.
+                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password (wajib, minimal 6 karakter), Batch (contoh: 03, 3.5, 03-ICC), Divisi, dan Role.
                     </DialogDescription>
                 </DialogHeader>
 

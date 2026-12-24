@@ -1,4 +1,5 @@
 import { gte, eq, sql } from 'drizzle-orm';
+import { wibMonthKey } from '@/lib/wib';
 import { db } from '../client';
 import { attendances, cashTransactions, classSessions, users } from '../schema';
 
@@ -46,9 +47,9 @@ function computeMomPct(current: number, previous: number): number {
 export async function getDashboardMonthlyTrends(
     monthCount = 12
 ): Promise<DashboardActivityTrendsResult> {
-    const now = new Date();
-    const startMonthDate = new Date(now.getFullYear(), now.getMonth() - (monthCount - 1), 1);
-    const startDateStr = `${startMonthDate.getFullYear()}-${String(startMonthDate.getMonth() + 1).padStart(2, '0')}-01`;
+    const [nowYear, nowMonth] = wibMonthKey(new Date()).split('-').map(Number);
+    const startMonthDate = new Date(Date.UTC(nowYear, nowMonth - monthCount, 1));
+    const startDateStr = startMonthDate.toISOString().slice(0, 10);
 
     const [cashRows, attendanceRows, activeUserRows] = await Promise.all([
         db
@@ -60,7 +61,7 @@ export async function getDashboardMonthlyTrends(
                 txOutCount: sql<number>`count(*) filter (where ${cashTransactions.type} = 'OUT')::int`,
             })
             .from(cashTransactions)
-            .where(gte(cashTransactions.transactionDate, startMonthDate))
+            .where(gte(cashTransactions.transactionDate, new Date(`${startDateStr}T00:00:00+07:00`)))
             .groupBy(sql`1`),
         db
             .select({
@@ -85,9 +86,9 @@ export async function getDashboardMonthlyTrends(
 
     const months: MonthlyActivityTrend[] = [];
     for (let i = 0; i < monthCount; i++) {
-        const d = new Date(startMonthDate.getFullYear(), startMonthDate.getMonth() + i, 1);
-        const year = d.getFullYear();
-        const monthIdx = d.getMonth();
+        const d = new Date(Date.UTC(nowYear, nowMonth - monthCount + i, 1));
+        const year = d.getUTCFullYear();
+        const monthIdx = d.getUTCMonth();
         const key = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
         const label = MONTH_LABELS_ID[monthIdx] ?? String(monthIdx + 1);
 

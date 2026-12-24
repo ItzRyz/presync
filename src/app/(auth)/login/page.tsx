@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -123,17 +122,9 @@ export default function LoginPage() {
                         <Button type="submit" size="lg" className="w-full" disabled={isPending}>
                             {isPending ? 'Memverifikasi sesi...' : 'Masuk ke Dashboard'}
                         </Button>
-                        <div className="grid gap-2 border-t border-border pt-3 text-center">
-                            <p className="text-xs text-muted-foreground">Belum punya akun anggota?</p>
-                            <Button
-                                render={<Link href="/register" />}
-                                variant="outline"
-                                size="sm"
-                                className="w-full"
-                            >
-                                Daftar Anggota Baru
-                            </Button>
-                        </div>
+                        <p className="border-t border-border pt-3 text-center text-xs text-muted-foreground">
+                            Belum punya akun? Minta pengurus ISC membuatkannya.
+                        </p>
                     </form>
                 </Form>
             </CardContent>

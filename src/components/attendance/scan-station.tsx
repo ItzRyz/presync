@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
-import { scanAttendanceAction } from '@/lib/actions/attendance.actions';
+import { api, send } from '@/lib/api-client';
 import { CodeScanner, type ScannedFormat } from '@/components/attendance/code-scanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,7 @@ export function ScanStation({
                 setTimeout(() => setScanStatus('idle'), 1200);
                 return;
             }
-            const res = await scanAttendanceAction({ sessionId, code, format });
+            const res = await send(api.attendance.scan.$post({ json: { sessionId, code, format } }));
             if (res.success) {
                 toast.success(res.message);
                 soundEffects.playSuccess();

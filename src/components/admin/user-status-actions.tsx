@@ -3,10 +3,7 @@
 import { useState, useTransition } from 'react';
 import { KeyRound, Power } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-    adminResetUserPasswordAction,
-    toggleUserActiveStatusAction,
-} from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -33,13 +30,14 @@ export function UserStatusActions({
     isActive: boolean;
     isSelf: boolean;
 }) {
+    const mutate = useMutate();
     const [resetOpen, setResetOpen] = useState(false);
     const [newPassword, setNewPassword] = useState('');
     const [isPending, startTransition] = useTransition();
 
     function handleToggleActive() {
         startTransition(async () => {
-            const res = await toggleUserActiveStatusAction(userId, !isActive);
+            const res = await mutate(api.admin.users[':id'].active.$patch({ param: { id: userId }, json: { isActive: !isActive } }));
             if (res.success) {
                 toast.success(res.message);
             } else {
@@ -51,7 +49,7 @@ export function UserStatusActions({
     function handleResetPassword(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startTransition(async () => {
-            const res = await adminResetUserPasswordAction(userId, newPassword);
+            const res = await mutate(api.admin.users[':id'].password.$post({ param: { id: userId }, json: { newPassword } }));
             if (res.success) {
                 toast.success(res.message);
                 setNewPassword('');

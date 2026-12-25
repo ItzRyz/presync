@@ -15,7 +15,7 @@ import {
     ShieldCheck,
     Wallet,
 } from 'lucide-react';
-import { logoutAction } from '@/lib/actions/auth.actions';
+import { logout } from '@/lib/api-client';
 import type { RoleCode } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -198,7 +198,7 @@ function SidebarNavContent({
             </div>
 
             {/* Logout Footer */}
-            <form action={logoutAction} className="border-t border-sidebar-border pt-3 shrink-0">
+            <form action={logout} className="border-t border-sidebar-border pt-3 shrink-0">
                 <Button
                     type="submit"
                     variant="outline"

@@ -26,8 +26,12 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'For
 export const createClassSchema = z
     .object({
         name: z.string().trim().min(3, { message: 'Nama kelas minimal 3 karakter' }).max(255),
-        description: z.string().trim().max(1000).optional(),
+        description: z.string().trim().max(1000).optional().transform((v) => v || undefined),
         divisionId: z.uuid({ message: 'Pilih divisi yang valid' }),
+        batchId: z
+            .union([z.uuid({ message: 'Batch tidak valid' }), z.literal('')])
+            .optional()
+            .transform((v) => v || undefined),
         dayOfWeek: z.enum(DAYS_OF_WEEK, { message: 'Pilih hari yang valid' }),
         startTime: timeSchema,
         endTime: timeSchema,
@@ -41,7 +45,6 @@ export const createClassSchema = z
 export const updateClassSchema = createClassSchema;
 
 export const toggleClassActiveSchema = z.object({
-    classId: z.uuid({ message: 'Kelas tidak valid' }),
     isActive: z.boolean(),
 });
 
@@ -52,11 +55,12 @@ export const createSessionSchema = z.object({
 });
 
 export const setSessionOpenSchema = z.object({
-    sessionId: z.uuid({ message: 'Sesi tidak valid' }),
     isOpen: z.boolean(),
 });
 
 export type CreateClassInput = z.infer<typeof createClassSchema>;
 export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
-export type SetSessionOpenInput = z.infer<typeof setSessionOpenSchema>;
+/** Isi form sebelum divalidasi server. */
+export type CreateClassFormValues = z.input<typeof createClassSchema>;
+export type CreateSessionFormValues = z.input<typeof createSessionSchema>;

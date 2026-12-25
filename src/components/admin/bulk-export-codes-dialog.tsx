@@ -5,7 +5,7 @@ import Barcode from 'react-barcode';
 import { Download, FileArchive, Printer, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
-import { recordBulkCodeExportAuditAction } from '@/lib/actions/user.actions';
+import { api, send } from '@/lib/api-client';
 import {
     buildBulkZipBlob,
     buildCombinedCardSvg,
@@ -126,13 +126,13 @@ export function BulkExportCodesDialog({
                 `PreSync_Codes_${contentMode}_${fileFormat}_${dateTag}.zip`
             );
 
-            await recordBulkCodeExportAuditAction({
+            await send(api.admin.users['code-exports'].$post({ json: {
                 mode: 'zip',
                 content: contentMode,
                 format: fileFormat,
                 count: items.length,
                 targetMode: activeTargetMode,
-            });
+            } }));
 
             toast.success(`Berhasil mengunduh ZIP berisi ${items.length} file.`);
             setOpen(false);
@@ -165,13 +165,13 @@ export function BulkExportCodesDialog({
             );
             printCardsGrid(svgCards, `Kartu Anggota PreSync (${items.length} Anggota)`);
 
-            await recordBulkCodeExportAuditAction({
+            await send(api.admin.users['code-exports'].$post({ json: {
                 mode: 'print',
                 content: 'card',
                 format: 'pdf',
                 count: items.length,
                 targetMode: activeTargetMode,
-            });
+            } }));
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Gagal membuka lembar cetak.');
         } finally {

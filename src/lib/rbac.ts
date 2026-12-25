@@ -32,10 +32,12 @@ export interface AuthUserWithRoles {
   roles: RoleCode[];
 }
 
-export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles | null> => {
+export const getCurrentUserWithRoles = cache(async () => findSessionUser(await headers()));
+
+export async function findSessionUser(requestHeaders: Headers): Promise<AuthUserWithRoles | null> {
   // Perpanjangan sesi dilakukan di proxy, karena render tidak bisa menulis cookie.
   const session = await auth.api.getSession({
-    headers: await headers(),
+    headers: requestHeaders,
     query: { disableRefresh: true },
   });
   if (!session) return null;
@@ -82,24 +84,10 @@ export const getCurrentUserWithRoles = cache(async (): Promise<AuthUserWithRoles
       : null,
     roles: assignedRoles,
   };
-});
+}
 
 export function hasAnyRole(userRoles: RoleCode[], allowedRoles: RoleCode[]): boolean {
   return userRoles.some((role) => allowedRoles.includes(role));
-}
-
-export async function requireRoles(allowedRoles: RoleCode[]): Promise<AuthUserWithRoles> {
-  const user = await getCurrentUserWithRoles();
-
-  if (!user) {
-    redirect('/login');
-  }
-
-  if (!hasAnyRole(user.roles, allowedRoles)) {
-    throw new Error('FORBIDDEN: Anda tidak memiliki hak akses (Role) untuk operasi ini.');
-  }
-
-  return user;
 }
 
 export const getAllowedMenuKeysForUser = cache(

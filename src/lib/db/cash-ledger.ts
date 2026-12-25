@@ -1,3 +1,4 @@
+import { UserError } from '@/lib/errors';
 import { desc, sql } from 'drizzle-orm';
 import type { db } from './client';
 import { cashTransactions } from './schema';
@@ -33,7 +34,7 @@ export async function appendCashEntries(tx: DbTransaction, entries: NewCashEntry
         const balanceBefore = balance;
         balance += entry.type === 'IN' ? entry.amount : -entry.amount;
         if (balance < 0) {
-            throw new Error(
+            throw new UserError(
                 `Saldo kas tidak mencukupi (Saldo saat ini: Rp ${balanceBefore.toLocaleString('id-ID')}).`
             );
         }

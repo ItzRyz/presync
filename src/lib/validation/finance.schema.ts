@@ -25,3 +25,21 @@ export const recordCashTransactionSchema = z
     });
 
 export type RecordCashTransactionInput = z.infer<typeof recordCashTransactionSchema>;
+
+export const recordBatchDuesSchema = z.object({
+    memberIds: z
+        .array(z.uuid({ message: 'ID anggota tidak valid' }))
+        .min(1, { message: 'Pilih minimal satu anggota untuk input massal.' })
+        .max(1000),
+    category: z.string().trim().max(100).transform((v) => v || 'Iuran Kas Rutin'),
+    amount: z
+        .number()
+        .int({ message: 'Nominal iuran harus bilangan bulat positif.' })
+        .positive({ message: 'Nominal iuran harus bilangan bulat positif.' })
+        .max(1_000_000_000, { message: 'Nominal melebihi batas maksimum' }),
+    description: z.string().trim().min(3, { message: 'Keterangan transaksi minimal 3 karakter.' }).max(500),
+});
+
+export type RecordBatchDuesInput = z.infer<typeof recordBatchDuesSchema>;
+/** Isi form sebelum divalidasi server. */
+export type CashTransactionFormValues = z.input<typeof recordCashTransactionSchema>;

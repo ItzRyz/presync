@@ -1,14 +1,13 @@
 'use client';
 
 import { useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { CopyPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { cloneClassToActiveSemesterAction } from '@/lib/actions/semester.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 
 export function CloneClassButton({ classId }: { classId: string }) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
 
     return (
@@ -19,10 +18,9 @@ export function CloneClassButton({ classId }: { classId: string }) {
             disabled={isPending}
             onClick={() => {
                 startTransition(async () => {
-                    const res = await cloneClassToActiveSemesterAction(classId);
+                    const res = await mutate(api.classes[':id'].clone.$post({ param: { id: classId } }));
                     if (res.success) {
                         toast.success(res.message);
-                        router.refresh();
                     } else {
                         toast.error(res.message);
                     }

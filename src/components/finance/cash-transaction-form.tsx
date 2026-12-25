@@ -1,9 +1,9 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { toast } from 'sonner';
-import { recordCashTransactionAction } from '@/lib/actions/finance.actions';
-import { CASH_CATEGORIES } from '@/lib/validation/finance.schema';
+import { api, useMutate } from '@/lib/api-client';
+import { CASH_CATEGORIES, type CashTransactionFormValues } from '@/lib/validation/finance.schema';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -23,10 +23,20 @@ const TYPE_ITEMS = [
 ] as const;
 
 export function CashTransactionForm({ members }: { members: MemberOption[] }) {
+    const mutate = useMutate();
     const [txType, setTxType] = useState<'IN' | 'OUT'>('IN');
     const [category, setCategory] = useState<string>(CASH_CATEGORIES.IN[0]);
     const [memberId, setMemberId] = useState<string>('');
-    const [state, formAction, isPending] = useActionState(recordCashTransactionAction, null);
+    const [, formAction, isPending] = useActionState(async (_previous: unknown, formData: FormData) => {
+        const result = await mutate(
+            api.finance.transactions.$post({ json: Object.fromEntries(formData) as unknown as CashTransactionFormValues })
+        );
+        if (result.success) {
+            toast.success(result.message);
+        } else {
+            toast.error(result.message);
+        }
+    }, undefined);
 
     const categoryItems = CASH_CATEGORIES[txType].map((c) => ({ value: c, label: c }));
     const memberItems = [
@@ -36,15 +46,6 @@ export function CashTransactionForm({ members }: { members: MemberOption[] }) {
             label: `${m.fullName} (${m.barcodeId})${m.divisionName ? ` · ${m.divisionName}` : ''}`,
         })),
     ];
-
-    useEffect(() => {
-        if (!state) return;
-        if (state.success) {
-            toast.success(state.message);
-        } else {
-            toast.error(state.message);
-        }
-    }, [state]);
 
     function handleTypeChange(nextType: 'IN' | 'OUT') {
         setTxType(nextType);

@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { createSessionAction } from '@/lib/actions/class.actions';
+import { api, useMutate } from '@/lib/api-client';
+import type { CreateSessionFormValues } from '@/lib/validation/class.schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,18 +26,19 @@ function todayLocal(): string {
 }
 
 export function CreateSessionDialog({ classId }: { classId: string }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
-    const [state, formAction, isPending] = useActionState(createSessionAction, null);
-
-    useEffect(() => {
-        if (!state) return;
-        if (state.success) {
-            toast.success(state.message);
+    const [, formAction, isPending] = useActionState(async (_previous: unknown, formData: FormData) => {
+        const result = await mutate(
+            api.sessions.$post({ json: Object.fromEntries(formData) as unknown as CreateSessionFormValues })
+        );
+        if (result.success) {
+            toast.success(result.message);
             setOpen(false);
         } else {
-            toast.error(state.message);
+            toast.error(result.message);
         }
-    }, [state]);
+    }, undefined);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

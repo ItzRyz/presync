@@ -1,7 +1,6 @@
 'use client';
 
 import { Fragment, useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
     Check,
@@ -15,13 +14,7 @@ import {
     UserCog,
     X,
 } from 'lucide-react';
-import {
-    createAppMenuAction,
-    deleteAppMenuAction,
-    setUserMenuOverrideAction,
-    toggleRoleMenuPermissionAction,
-    updateAppMenuAction,
-} from '@/lib/actions/permissions.actions';
+import { api, useMutate } from '@/lib/api-client';
 import type {
     AppMenuRow,
     PermissionRoleRow,
@@ -78,7 +71,7 @@ export function PermissionsManagerClient({
     users,
     userOverrides,
 }: PermissionsManagerClientProps) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
 
     // Matrix filter states
@@ -173,14 +166,13 @@ export function PermissionsManagerClient({
             return;
         }
         startTransition(async () => {
-            const res = await toggleRoleMenuPermissionAction({
+            const res = await mutate(api.admin.menus['role-access'].$put({ json: {
                 roleId: role.id,
                 menuId: menu.id,
                 canAccess: !currentAllowed,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -193,7 +185,7 @@ export function PermissionsManagerClient({
             return;
         }
         startTransition(async () => {
-            const res = await updateAppMenuAction({
+            const res = await mutate(api.admin.menus.$patch({ json: {
                 id: menu.id,
                 label: menu.label,
                 href: menu.href,
@@ -202,14 +194,13 @@ export function PermissionsManagerClient({
                     : 'main') as 'main' | 'classes' | 'finance' | 'admin',
                 sortOrder: menu.sortOrder,
                 isActive: !menu.isActive,
-            });
+            } }));
             if (res.success) {
                 toast.success(
                     !menu.isActive
                         ? `Menu "${menu.label}" diaktifkan.`
                         : `Menu "${menu.label}" dinonaktifkan.`
                 );
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -226,14 +217,13 @@ export function PermissionsManagerClient({
             return;
         }
         startTransition(async () => {
-            const res = await setUserMenuOverrideAction({
+            const res = await mutate(api.admin.menus['user-access'].$put({ json: {
                 userId: user.id,
                 menuId: menu.id,
                 effect,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -243,21 +233,20 @@ export function PermissionsManagerClient({
     const handleCreateMenu = (e: React.FormEvent) => {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createAppMenuAction({
+            const res = await mutate(api.admin.menus.$post({ json: {
                 key: newKey.trim().toLowerCase(),
                 label: newLabel.trim(),
                 href: newHref.trim(),
                 groupKey: newGroup,
                 sortOrder: Number.parseInt(newOrder || '0', 10) || 0,
                 isActive: newActive,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setCreateOpen(false);
                 setNewKey('');
                 setNewLabel('');
                 setNewHref('/');
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -281,18 +270,17 @@ export function PermissionsManagerClient({
         e.preventDefault();
         if (!editTarget) return;
         startTransition(async () => {
-            const res = await updateAppMenuAction({
+            const res = await mutate(api.admin.menus.$patch({ json: {
                 id: editTarget.id,
                 label: editLabel.trim(),
                 href: editHref.trim(),
                 groupKey: editGroup,
                 sortOrder: Number.parseInt(editOrder || '0', 10) || 0,
                 isActive: editActive,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setEditTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -302,11 +290,10 @@ export function PermissionsManagerClient({
     const handleDeleteMenu = () => {
         if (!deleteTarget) return;
         startTransition(async () => {
-            const res = await deleteAppMenuAction(deleteTarget.id);
+            const res = await mutate(api.admin.menus[':id'].$delete({ param: { id: deleteTarget.id } }));
             if (res.success) {
                 toast.success(res.message);
                 setDeleteTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

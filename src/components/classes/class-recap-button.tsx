@@ -3,7 +3,7 @@
 import { useTransition } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
-import { getClassRecapAction } from '@/lib/actions/attendance.actions';
+import { api, send } from '@/lib/api-client';
 import { wibDateKey } from '@/lib/wib';
 import { Button } from '@/components/ui/button';
 
@@ -13,7 +13,7 @@ export function ClassRecapButton({ classId }: { classId: string }) {
     function handleDownload() {
         startTransition(async () => {
             try {
-                const res = await getClassRecapAction(classId);
+                const res = await send(api.classes[':id'].recap.$get({ param: { id: classId } }));
                 if (!res.success) {
                     toast.error(res.message);
                     return;

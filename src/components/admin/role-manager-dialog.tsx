@@ -3,11 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Pencil, Plus, Shield, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-    createRoleAction,
-    updateRoleAction,
-    deleteRoleAction,
-} from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -35,6 +31,7 @@ export function RoleManagerDialog({
 }: {
     roles: RoleItem[];
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [createOpen, setCreateOpen] = useState(false);
     const [editingRole, setEditingRole] = useState<RoleItem | null>(null);
@@ -48,11 +45,11 @@ export function RoleManagerDialog({
     function handleCreate(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createRoleAction({
+            const res = await mutate(api.admin.roles.$post({ json: {
                 code: code.trim().toUpperCase(),
                 name: name.trim(),
                 description: description.trim() || undefined,
-            });
+            } }));
 
             if (res.success) {
                 toast.success(res.message);
@@ -70,11 +67,11 @@ export function RoleManagerDialog({
         e.preventDefault();
         if (!editingRole) return;
         startTransition(async () => {
-            const res = await updateRoleAction({
+            const res = await mutate(api.admin.roles.$patch({ json: {
                 roleId: editingRole.id,
                 name: name.trim(),
                 description: description.trim() || undefined,
-            });
+            } }));
 
             if (res.success) {
                 toast.success(res.message);
@@ -91,7 +88,7 @@ export function RoleManagerDialog({
         }
 
         startTransition(async () => {
-            const res = await deleteRoleAction(role.id);
+            const res = await mutate(api.admin.roles[':id'].$delete({ param: { id: role.id } }));
             if (res.success) {
                 toast.success(res.message);
             } else {

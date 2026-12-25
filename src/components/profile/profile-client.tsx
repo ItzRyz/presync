@@ -1,10 +1,9 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Eye, EyeOff, KeyRound, Lock, Save, ShieldCheck, User } from 'lucide-react';
-import { changeOwnPasswordAction, updateOwnProfileAction } from '@/lib/actions/profile.actions';
+import { api, send, useMutate } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,7 +27,7 @@ export function ProfileClient({
     divisionName,
     roles,
 }: ProfileClientProps) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isProfilePending, startProfileTransition] = useTransition();
     const [isPasswordPending, startPasswordTransition] = useTransition();
 
@@ -46,10 +45,9 @@ export function ProfileClient({
     function handleProfileSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startProfileTransition(async () => {
-            const res = await updateOwnProfileAction({ fullName });
+            const res = await mutate(api.profile.$patch({ json: { fullName } }));
             if (res.success) {
                 toast.success(res.message);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -59,11 +57,11 @@ export function ProfileClient({
     function handlePasswordSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startPasswordTransition(async () => {
-            const res = await changeOwnPasswordAction({
+            const res = await send(api.profile.password.$post({ json: {
                 currentPassword,
                 newPassword,
                 confirmPassword,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setCurrentPassword('');

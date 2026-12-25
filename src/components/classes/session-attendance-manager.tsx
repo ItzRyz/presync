@@ -3,10 +3,7 @@
 import { useState, useTransition } from 'react';
 import { UserCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import {
-    recordManualAttendanceAction,
-    updateAttendanceStatusAction,
-} from '@/lib/actions/attendance.actions';
+import { api, useMutate } from '@/lib/api-client';
 import {
     ATTENDANCE_STATUS_LABELS,
     ATTENDANCE_STATUSES,
@@ -73,6 +70,7 @@ export function SessionAttendanceManager({
     activeMembers: ActiveMemberOption[];
     canManage: boolean;
 }) {
+    const mutate = useMutate();
     const [listOpen, setListOpen] = useState(false);
     const [manualOpen, setManualOpen] = useState(false);
     const [selectedUserId, setSelectedUserId] = useState<string>(activeMembers[0]?.id ?? '');
@@ -91,11 +89,11 @@ export function SessionAttendanceManager({
             return;
         }
         startTransition(async () => {
-            const res = await recordManualAttendanceAction({
+            const res = await mutate(api.attendance.$post({ json: {
                 sessionId,
                 userId: selectedUserId,
                 status: selectedStatus,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setManualOpen(false);
@@ -107,7 +105,7 @@ export function SessionAttendanceManager({
 
     function handleStatusChange(attendanceId: string, nextStatus: AttendanceStatus) {
         startTransition(async () => {
-            const res = await updateAttendanceStatusAction(attendanceId, nextStatus);
+            const res = await mutate(api.attendance[':id'].$patch({ param: { id: attendanceId }, json: { status: nextStatus } }));
             if (res.success) {
                 toast.success(res.message);
             } else {

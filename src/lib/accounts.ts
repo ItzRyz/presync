@@ -1,3 +1,4 @@
+import { UserError } from '@/lib/errors';
 import { hashPassword } from 'better-auth/crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { DbTransaction } from '@/lib/db/cash-ledger';
@@ -31,7 +32,7 @@ async function generateUniqueBarcodeId(tx: DbTransaction, prefix: string): Promi
             .limit(1);
         if (existing.length === 0) return candidate;
     }
-    throw new Error('Gagal menghasilkan ID ISC unik setelah beberapa percobaan.');
+    throw new UserError('Gagal menghasilkan ID ISC unik setelah beberapa percobaan.');
 }
 
 /** Membuat profil, password, dan role sekaligus; batal semua jika satu gagal. */
@@ -72,6 +73,6 @@ export async function setAccountPassword(tx: DbTransaction, userId: string, newP
         .set({ password: await hashPassword(newPassword), updatedAt: new Date() })
         .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, 'credential')))
         .returning({ id: authAccounts.id });
-    if (updated.length === 0) throw new Error('Akun login pengguna tidak ditemukan.');
+    if (updated.length === 0) throw new UserError('Akun login pengguna tidak ditemukan.');
     await tx.delete(authSessions).where(eq(authSessions.userId, userId));
 }

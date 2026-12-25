@@ -3,8 +3,8 @@
 import { useState, useTransition } from 'react';
 import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { toggleClassActiveAction, updateClassAction } from '@/lib/actions/class.actions';
-import { DAY_LABELS, DAYS_OF_WEEK, type UpdateClassInput } from '@/lib/validation/class.schema';
+import { api, useMutate } from '@/lib/api-client';
+import { DAY_LABELS, DAYS_OF_WEEK } from '@/lib/validation/class.schema';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -41,6 +41,7 @@ export function EditClassDialog({
     classItem: ClassItem;
     divisions: DivisionOption[];
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [isPending, startTransition] = useTransition();
 
@@ -55,7 +56,7 @@ export function EditClassDialog({
 
     function handleSave(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        const payload: UpdateClassInput = {
+        const payload = {
             name,
             description: description.trim() !== '' ? description.trim() : undefined,
             divisionId,
@@ -65,7 +66,7 @@ export function EditClassDialog({
         };
 
         startTransition(async () => {
-            const res = await updateClassAction(classItem.id, payload);
+            const res = await mutate(api.classes[':id'].$patch({ param: { id: classItem.id }, json: payload }));
             if (res.success) {
                 toast.success(res.message);
                 setOpen(false);
@@ -77,7 +78,7 @@ export function EditClassDialog({
 
     function handleToggleActive() {
         startTransition(async () => {
-            const res = await toggleClassActiveAction(classItem.id, !classItem.isActive);
+            const res = await mutate(api.classes[':id'].active.$patch({ param: { id: classItem.id }, json: { isActive: !classItem.isActive } }));
             if (res.success) {
                 toast.success(res.message);
             } else {

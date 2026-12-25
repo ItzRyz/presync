@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
     BookOpen,
@@ -13,13 +12,7 @@ import {
     Trash2,
     Wallet,
 } from 'lucide-react';
-import {
-    deleteAttendanceAdminAction,
-    deleteCashTransactionAdminAction,
-    deleteClassAdminAction,
-    deleteSessionAdminAction,
-    updateAttendanceStatusAdminAction,
-} from '@/lib/actions/admin-operations.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -129,7 +122,7 @@ export function OperationsClient({
     attendances,
     cashTransactions,
 }: OperationsClientProps) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [activeTab, setActiveTab] = useState<'classes' | 'attendances' | 'cash'>('classes');
     const [search, setSearch] = useState('');
@@ -204,10 +197,9 @@ export function OperationsClient({
 
     const handleStatusChange = (attendanceId: string, status: 'PRESENT' | 'LATE' | 'EXCUSED') => {
         startTransition(async () => {
-            const res = await updateAttendanceStatusAdminAction({ attendanceId, status });
+            const res = await mutate(api.attendance[':id'].$patch({ param: { id: attendanceId }, json: { status } }));
             if (res.success) {
                 toast.success(res.message);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -220,22 +212,21 @@ export function OperationsClient({
             let res: { success: boolean; message: string };
             switch (confirmDelete.kind) {
                 case 'class':
-                    res = await deleteClassAdminAction(confirmDelete.id);
+                    res = await mutate(api.classes[':id'].$delete({ param: { id: confirmDelete.id } }));
                     break;
                 case 'session':
-                    res = await deleteSessionAdminAction(confirmDelete.id);
+                    res = await mutate(api.sessions[':id'].$delete({ param: { id: confirmDelete.id } }));
                     break;
                 case 'attendance':
-                    res = await deleteAttendanceAdminAction(confirmDelete.id);
+                    res = await mutate(api.attendance[':id'].$delete({ param: { id: confirmDelete.id } }));
                     break;
                 case 'cash':
-                    res = await deleteCashTransactionAdminAction(confirmDelete.id);
+                    res = await mutate(api.finance.transactions[':id'].$delete({ param: { id: confirmDelete.id } }));
                     break;
             }
             if (res.success) {
                 toast.success(res.message);
                 setConfirmDelete(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

@@ -19,7 +19,7 @@ import {
     UserCog,
     Wallet,
 } from 'lucide-react';
-import { logoutAction } from '@/lib/actions/auth.actions';
+import { logout } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
@@ -246,7 +246,7 @@ export function AppTopbar({
                                 )}
                             </div>
 
-                            <form action={logoutAction} className="mt-6 border-t border-border/60 pt-4">
+                            <form action={logout} className="mt-6 border-t border-border/60 pt-4">
                                 <Button
                                     type="submit"
                                     variant="outline"
@@ -428,7 +428,7 @@ export function AppTopbar({
                                 <span>Profil</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <form action={logoutAction} className="w-full">
+                            <form action={logout} className="w-full">
                                 <button
                                     type="submit"
                                     className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 transition-colors"

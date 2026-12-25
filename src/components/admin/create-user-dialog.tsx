@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { createUserAdminAction } from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -37,6 +37,7 @@ export function CreateUserDialog({
     roles: RoleOption[];
     batches: BatchOption[];
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
@@ -66,7 +67,7 @@ export function CreateUserDialog({
     function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createUserAdminAction({
+            const res = await mutate(api.admin.users.$post({ json: {
                 fullName,
                 email,
                 password,
@@ -74,7 +75,7 @@ export function CreateUserDialog({
                 barcodeId: barcodeId.trim() || undefined,
                 divisionId: divisionId || null,
                 roleCodes: selectedRoleCodes,
-            });
+            } }));
 
             if (res.success) {
                 toast.success(res.message);

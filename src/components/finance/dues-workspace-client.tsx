@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
     ArrowDownRight,
@@ -19,7 +18,7 @@ import {
     Wallet,
     Zap,
 } from 'lucide-react';
-import { recordBatchDuesAction, recordCashTransactionAction } from '@/lib/actions/finance.actions';
+import { api, useMutate } from '@/lib/api-client';
 import type { MemberDuesStatusRow, RecentDuesTransactionRow } from '@/lib/db/queries/finance';
 import { CASH_CATEGORIES } from '@/lib/validation/finance.schema';
 import { PrintableReceiptDialog } from '@/components/finance/printable-receipt-dialog';
@@ -76,7 +75,7 @@ export function DuesWorkspaceClient({
     recentTransactions,
     currentMonthLabel,
 }: DuesWorkspaceClientProps) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
 
     // Left Form State
@@ -154,15 +153,18 @@ export function DuesWorkspaceClient({
             return;
         }
 
-        const fd = new FormData();
-        fd.set('type', txType);
-        fd.set('category', category);
-        fd.set('memberId', txType === 'IN' ? memberId : '');
-        fd.set('amount', String(parsedAmount));
-        fd.set('description', description.trim());
-
         startTransition(async () => {
-            const res = await recordCashTransactionAction(null, fd);
+            const res = await mutate(
+                api.finance.transactions.$post({
+                    json: {
+                        type: txType,
+                        category,
+                        memberId: txType === 'IN' ? memberId : '',
+                        amount: parsedAmount,
+                        description,
+                    },
+                })
+            );
             if (res.success) {
                 toast.success(res.message);
                 if (txType === 'OUT') {
@@ -171,7 +173,6 @@ export function DuesWorkspaceClient({
                 } else {
                     setMemberId('');
                 }
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -188,18 +189,20 @@ export function DuesWorkspaceClient({
     };
 
     const handleQuickPayOneClick = (member: MemberDuesStatusRow) => {
-        const fd = new FormData();
-        fd.set('type', 'IN');
-        fd.set('category', CASH_CATEGORIES.IN[0]);
-        fd.set('memberId', member.id);
-        fd.set('amount', '10000');
-        fd.set('description', `Iuran kas ${currentMonthLabel}`);
-
         startTransition(async () => {
-            const res = await recordCashTransactionAction(null, fd);
+            const res = await mutate(
+                api.finance.transactions.$post({
+                    json: {
+                        type: 'IN',
+                        category: CASH_CATEGORIES.IN[0],
+                        memberId: member.id,
+                        amount: 10000,
+                        description: `Iuran kas ${currentMonthLabel}`,
+                    },
+                })
+            );
             if (res.success) {
                 toast.success(`${member.fullName} tercatat lunas (+Rp 10.000).`);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -222,16 +225,15 @@ export function DuesWorkspaceClient({
     const handleBatchSubmit = () => {
         const batchAmount = Number.parseInt(batchAmountStr || '0', 10) || 0;
         startTransition(async () => {
-            const res = await recordBatchDuesAction({
+            const res = await mutate(api.finance.dues.$post({ json: {
                 memberIds: selectedIds,
                 category: CASH_CATEGORIES.IN[0],
                 amount: batchAmount,
                 description: batchDesc,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setSelectedIds([]);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

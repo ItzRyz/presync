@@ -1,7 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
-import { nextCookies } from 'better-auth/next-js';
 import { eq } from 'drizzle-orm';
 import { env } from '@/env';
 import { db } from '@/lib/db/client';
@@ -9,7 +8,7 @@ import { authAccounts, authSessions, authVerifications, users } from '@/lib/db/s
 
 const DAY = 60 * 60 * 24;
 
-// Handler HTTP better-auth sengaja tidak dipasang: semua akses lewat server action.
+// Handler HTTP better-auth sengaja tidak dipasang: semua akses lewat src/server/api.
 export const auth = betterAuth({
     baseURL: env.NEXT_PUBLIC_APP_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -46,5 +45,4 @@ export const auth = betterAuth({
             },
         },
     },
-    plugins: [nextCookies()],
 });

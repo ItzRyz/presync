@@ -32,10 +32,8 @@ export const recordManualAttendanceSchema = z.object({
 });
 
 export const updateAttendanceStatusSchema = z.object({
-    attendanceId: z.uuid({ message: 'ID absensi tidak valid' }),
     status: z.enum(ATTENDANCE_STATUSES, { message: 'Pilih status kehadiran yang valid' }),
 });
 
 export type ScanAttendanceInput = z.infer<typeof scanAttendanceSchema>;
 export type RecordManualAttendanceInput = z.infer<typeof recordManualAttendanceSchema>;
-export type UpdateAttendanceStatusInput = z.infer<typeof updateAttendanceStatusSchema>;

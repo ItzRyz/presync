@@ -1,10 +1,9 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Lock, Pencil, Plus, Search, Shield, Trash2, Users } from 'lucide-react';
-import { createRoleAction, deleteRoleAction, updateRoleAction } from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +31,7 @@ export interface AdminRoleItem {
 const SYSTEM_ROLE_CODES = new Set(['ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBER']);
 
 export function RolesManagerClient({ roles }: { roles: AdminRoleItem[] }) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [search, setSearch] = useState('');
 
@@ -64,18 +63,17 @@ export function RolesManagerClient({ roles }: { roles: AdminRoleItem[] }) {
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createRoleAction({
+            const res = await mutate(api.admin.roles.$post({ json: {
                 code: newCode.trim().toUpperCase(),
                 name: newName.trim(),
                 description: newDesc.trim() || undefined,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setNewCode('');
                 setNewName('');
                 setNewDesc('');
                 setCreateOpen(false);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -92,15 +90,14 @@ export function RolesManagerClient({ roles }: { roles: AdminRoleItem[] }) {
         e.preventDefault();
         if (!editTarget) return;
         startTransition(async () => {
-            const res = await updateRoleAction({
+            const res = await mutate(api.admin.roles.$patch({ json: {
                 roleId: editTarget.id,
                 name: editName.trim(),
                 description: editDesc.trim() || undefined,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setEditTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -110,11 +107,10 @@ export function RolesManagerClient({ roles }: { roles: AdminRoleItem[] }) {
     const handleDelete = () => {
         if (!deleteTarget) return;
         startTransition(async () => {
-            const res = await deleteRoleAction(deleteTarget.id);
+            const res = await mutate(api.admin.roles[':id'].$delete({ param: { id: deleteTarget.id } }));
             if (res.success) {
                 toast.success(res.message);
                 setDeleteTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

@@ -3,7 +3,8 @@
 import { useRef, useState, useTransition } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { bulkImportUsersAction, type BulkImportResult } from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
+import type { BulkImportResult } from '@/server/services/users';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -17,6 +18,7 @@ import {
 import { Label } from '@/components/ui/label';
 
 export function BulkImportUsersDialog() {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [file, setFile] = useState<File | null>(null);
     const [result, setResult] = useState<BulkImportResult | null>(null);
@@ -69,20 +71,18 @@ export function BulkImportUsersDialog() {
             return;
         }
 
-        const formData = new FormData();
-        formData.append('file', file);
-
         startTransition(async () => {
-            const res = await bulkImportUsersAction(formData);
-            if (res.data) {
-                setResult(res.data);
+            const res = await mutate(api.admin.users.import.$post({ form: { file } }));
+            const data = 'data' in res ? res.data : undefined;
+            if (data) {
+                setResult(data);
             }
 
             if (res.success) {
                 toast.success(res.message);
                 setFile(null);
                 if (fileInputRef.current) fileInputRef.current.value = '';
-                if (!res.data || res.data.failedCount === 0) {
+                if (!data || data.failedCount === 0) {
                     setOpen(false);
                 }
             } else {

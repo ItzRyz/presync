@@ -1,10 +1,10 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { createClassAction } from '@/lib/actions/class.actions';
-import { DAY_LABELS, DAYS_OF_WEEK } from '@/lib/validation/class.schema';
+import { api, useMutate } from '@/lib/api-client';
+import { DAY_LABELS, DAYS_OF_WEEK, type CreateClassFormValues } from '@/lib/validation/class.schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,23 +37,24 @@ export function CreateClassDialog({
     variant?: 'default' | 'outline' | 'secondary';
     size?: 'default' | 'sm' | 'lg';
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
-    const [state, formAction, isPending] = useActionState(createClassAction, null);
+    const [, formAction, isPending] = useActionState(async (_previous: unknown, formData: FormData) => {
+        const result = await mutate(
+            api.classes.$post({ json: Object.fromEntries(formData) as unknown as CreateClassFormValues })
+        );
+        if (result.success) {
+            toast.success(result.message);
+            setOpen(false);
+        } else {
+            toast.error(result.message);
+        }
+    }, undefined);
     const divisionItems = divisions.map((d) => ({ value: d.id, label: d.name }));
     const batchItems = [
         { value: '', label: 'Semua / Lintas Batch' },
         ...batches.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` })),
     ];
-
-    useEffect(() => {
-        if (!state) return;
-        if (state.success) {
-            toast.success(state.message);
-            setOpen(false);
-        } else {
-            toast.error(state.message);
-        }
-    }, [state]);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

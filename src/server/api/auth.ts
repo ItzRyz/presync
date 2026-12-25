@@ -1,0 +1,44 @@
+import { Hono, type Context } from 'hono';
+import { auth } from '@/lib/auth';
+import {
+    changeOwnPasswordSchema,
+    loginSchema,
+    updateOwnProfileSchema,
+} from '@/lib/validation/auth.schema';
+import { login } from '@/server/services/auth';
+import { changeOwnPassword, updateOwnProfile } from '@/server/services/profile';
+import { validate, type ApiEnv } from './context';
+
+/** Meneruskan cookie sesi dari better-auth ke browser. */
+function withCookies(c: Context, source: Headers | undefined) {
+    for (const cookie of source?.getSetCookie() ?? []) c.header('set-cookie', cookie, { append: true });
+}
+
+export const authRoutes = new Hono<ApiEnv>()
+    .post('/login', validate('json', loginSchema), async (c) => {
+        const { result, headers } = await login(c.req.valid('json'), c.req.raw.headers);
+        withCookies(c, headers);
+        return c.json(result);
+    })
+    .post('/logout', async (c) => {
+        const { headers } = await auth.api.signOut({
+            headers: c.req.raw.headers,
+            returnHeaders: true,
+        });
+        withCookies(c, headers);
+        return c.json({ success: true, message: 'Anda sudah keluar.' });
+    });
+
+export const profileRoutes = new Hono<ApiEnv>()
+    .patch('/', validate('json', updateOwnProfileSchema), async (c) =>
+        c.json(await updateOwnProfile(c.var.user, c.req.valid('json')))
+    )
+    .post('/password', validate('json', changeOwnPasswordSchema), async (c) => {
+        const { result, headers } = await changeOwnPassword(
+            c.var.user,
+            c.req.valid('json'),
+            c.req.raw.headers
+        );
+        withCookies(c, headers);
+        return c.json(result);
+    });

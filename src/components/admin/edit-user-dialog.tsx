@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { updateUserAdminAction } from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -43,6 +43,7 @@ export function EditUserDialog({
     divisions: DivisionOption[];
     batches: BatchOption[];
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [fullName, setFullName] = useState(user.fullName);
     const [email, setEmail] = useState(user.email);
@@ -69,14 +70,14 @@ export function EditUserDialog({
     function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         startTransition(async () => {
-            const res = await updateUserAdminAction({
+            const res = await mutate(api.admin.users.$patch({ json: {
                 userId: user.id,
                 fullName,
                 email,
                 batch,
                 barcodeId,
                 divisionId: divisionId || null,
-            });
+            } }));
 
             if (res.success) {
                 toast.success(res.message);

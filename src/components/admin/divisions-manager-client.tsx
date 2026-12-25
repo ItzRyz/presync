@@ -1,14 +1,9 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { BookOpen, Layers, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
-import {
-    createDivisionAction,
-    deleteDivisionAction,
-    updateDivisionAction,
-} from '@/lib/actions/admin-operations.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -37,7 +32,7 @@ export interface AdminDivisionItem {
 }
 
 export function DivisionsManagerClient({ divisions }: { divisions: AdminDivisionItem[] }) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [search, setSearch] = useState('');
 
@@ -72,12 +67,12 @@ export function DivisionsManagerClient({ divisions }: { divisions: AdminDivision
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createDivisionAction({
+            const res = await mutate(api.admin.divisions.$post({ json: {
                 code: newCode.trim().toUpperCase(),
                 prefixCode: newPrefix.trim(),
                 name: newName.trim(),
                 description: newDesc.trim() || undefined,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setNewCode('');
@@ -85,7 +80,6 @@ export function DivisionsManagerClient({ divisions }: { divisions: AdminDivision
                 setNewName('');
                 setNewDesc('');
                 setCreateOpen(false);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -103,16 +97,15 @@ export function DivisionsManagerClient({ divisions }: { divisions: AdminDivision
         e.preventDefault();
         if (!editTarget) return;
         startTransition(async () => {
-            const res = await updateDivisionAction({
+            const res = await mutate(api.admin.divisions.$patch({ json: {
                 divisionId: editTarget.id,
                 prefixCode: editPrefix.trim(),
                 name: editName.trim(),
                 description: editDesc.trim() || undefined,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setEditTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -122,11 +115,10 @@ export function DivisionsManagerClient({ divisions }: { divisions: AdminDivision
     const handleDelete = () => {
         if (!deleteTarget) return;
         startTransition(async () => {
-            const res = await deleteDivisionAction(deleteTarget.id);
+            const res = await mutate(api.admin.divisions[':id'].$delete({ param: { id: deleteTarget.id } }));
             if (res.success) {
                 toast.success(res.message);
                 setDeleteTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

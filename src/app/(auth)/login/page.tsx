@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { loginSchema, type LoginInput } from '@/lib/validation/auth.schema';
-import { loginAction } from '@/lib/actions/auth.actions';
+import { api, openFresh, send } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -32,8 +32,10 @@ export default function LoginPage() {
     async function onSubmit(values: LoginInput) {
         setIsPending(true);
         setErrorMessage(null);
-        const res = await loginAction(values);
-        if (res && !res.success) {
+        const res = await send(api.auth.login.$post({ json: values }));
+        if (res.success) {
+            openFresh('/dashboard');
+        } else {
             setErrorMessage(res.message);
             toast.error(res.message);
             setIsPending(false);

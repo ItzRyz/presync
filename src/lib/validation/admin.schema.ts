@@ -43,10 +43,6 @@ export const updateUserAdminSchema = z.object({
     divisionId: z.string().uuid({ message: 'Divisi tidak valid' }).nullable().optional(),
 });
 
-export const deleteUserAdminSchema = z.object({
-    userId: z.string().uuid({ message: 'ID pengguna tidak valid' }),
-});
-
 export const createRoleSchema = z.object({
     code: z
         .string()
@@ -63,25 +59,10 @@ export const updateRoleSchema = z.object({
     description: z.string().max(255).optional(),
 });
 
-export const deleteRoleSchema = z.object({
-    roleId: z.string().uuid({ message: 'ID role tidak valid' }),
-});
-
 export type CreateUserAdminInput = z.infer<typeof createUserAdminSchema>;
 export type UpdateUserAdminInput = z.infer<typeof updateUserAdminSchema>;
-export type DeleteUserAdminInput = z.infer<typeof deleteUserAdminSchema>;
 export type CreateRoleInput = z.infer<typeof createRoleSchema>;
 export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;
-export const bulkImportUserItemSchema = z.object({
-    fullName: z.string().min(3, { message: 'Nama lengkap minimal 3 karakter' }),
-    email: z.string().email({ message: 'Format email tidak valid' }),
-    password: z.string().min(6, { message: 'Password minimal 6 karakter' }),
-    divisionCode: z.string().optional().nullable(),
-    roleCodes: z.array(z.string()).default(['MEMBER']),
-});
-
-export type BulkImportUserItem = z.infer<typeof bulkImportUserItemSchema>;
-
 export const createDivisionSchema = z.object({
     code: z
         .string()
@@ -106,10 +87,6 @@ export const updateDivisionSchema = z.object({
         .regex(/^\d{2}$/, { message: 'Prefix barcode harus tepat 2 digit angka' }),
     name: z.string().trim().min(2, { message: 'Nama divisi minimal 2 karakter' }).max(100),
     description: z.string().max(500).optional(),
-});
-
-export const deleteDivisionSchema = z.object({
-    divisionId: z.string().uuid({ message: 'ID divisi tidak valid' }),
 });
 
 export const createBatchSchema = z.object({
@@ -153,34 +130,69 @@ export const updateSemesterSchema = createSemesterSchema.extend({
 export type CreateSemesterInput = z.infer<typeof createSemesterSchema>;
 export type UpdateSemesterInput = z.infer<typeof updateSemesterSchema>;
 
-export const deleteBatchSchema = z.object({
-    batchId: z.string().uuid({ message: 'ID batch tidak valid' }),
-});
-
 export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
 
-export const updateAttendanceStatusAdminSchema = z.object({
-    attendanceId: z.string().uuid({ message: 'ID presensi tidak valid' }),
-    status: z.enum(['PRESENT', 'LATE', 'EXCUSED'], { message: 'Status presensi tidak valid' }),
-});
-
-export const deleteAttendanceAdminSchema = z.object({
-    attendanceId: z.string().uuid({ message: 'ID presensi tidak valid' }),
-});
-
-export const deleteClassAdminSchema = z.object({
-    classId: z.string().uuid({ message: 'ID kelas tidak valid' }),
-});
-
-export const deleteSessionAdminSchema = z.object({
-    sessionId: z.string().uuid({ message: 'ID sesi tidak valid' }),
-});
-
-export const deleteCashTransactionAdminSchema = z.object({
-    transactionId: z.string().uuid({ message: 'ID transaksi kas tidak valid' }),
-});
-
 export type CreateDivisionInput = z.infer<typeof createDivisionSchema>;
 export type UpdateDivisionInput = z.infer<typeof updateDivisionSchema>;
-export type UpdateAttendanceStatusAdminInput = z.infer<typeof updateAttendanceStatusAdminSchema>;
+
+export const createMenuSchema = z.object({
+    key: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .min(2, { message: 'Key menu minimal 2 karakter' })
+        .max(100)
+        .regex(/^[a-z0-9._-]+$/, {
+            message: 'Key menu hanya huruf kecil, angka, titik, underscore, atau strip',
+        }),
+    label: z.string().trim().min(2, { message: 'Label menu minimal 2 karakter' }).max(100),
+    href: z
+        .string()
+        .trim()
+        .min(1, { message: 'URL / href wajib diisi' })
+        .max(200)
+        .refine((v) => v.startsWith('/'), { message: 'URL / href harus diawali "/"' }),
+    groupKey: z.enum(['main', 'classes', 'finance', 'admin']),
+    sortOrder: z.number().int().min(0).max(9999),
+    isActive: z.boolean(),
+});
+
+export const updateMenuSchema = createMenuSchema.omit({ key: true }).extend({
+    id: z.string().uuid({ message: 'ID menu tidak valid' }),
+});
+
+export const roleMenuPermissionSchema = z.object({
+    roleId: z.uuid({ message: 'ID role tidak valid' }),
+    menuId: z.uuid({ message: 'ID menu tidak valid' }),
+    canAccess: z.boolean(),
+});
+
+export const userMenuOverrideSchema = z.object({
+    userId: z.uuid({ message: 'ID pengguna tidak valid' }),
+    menuId: z.uuid({ message: 'ID menu tidak valid' }),
+    effect: z.enum(['INHERIT', 'ALLOW', 'DENY']),
+});
+
+export const userRolesSchema = z.object({
+    userId: z.uuid({ message: 'ID pengguna tidak valid' }),
+    roleCodes: z.array(z.string()).min(1, { message: 'User wajib memiliki minimal 1 role.' }),
+});
+
+export const codeExportSchema = z.object({
+    mode: z.enum(['zip', 'print']),
+    content: z.enum(['card', 'qr', 'barcode']),
+    format: z.enum(['png', 'svg', 'pdf']),
+    count: z.number().int().positive(),
+    targetMode: z.enum(['selected', 'filtered']),
+});
+
+export const adminPasswordSchema = z.object({
+    newPassword: z.string().min(6, { message: 'Password baru minimal 6 karakter.' }),
+});
+
+export type CreateMenuInput = z.infer<typeof createMenuSchema>;
+export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
+export type RoleMenuPermissionInput = z.infer<typeof roleMenuPermissionSchema>;
+export type UserMenuOverrideInput = z.infer<typeof userMenuOverrideSchema>;
+export type CodeExportInput = z.infer<typeof codeExportSchema>;

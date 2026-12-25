@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { deleteUserAdminAction } from '@/lib/actions/user.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -26,12 +26,13 @@ export function DeleteUserDialog({
     barcodeId: string;
     isSelf: boolean;
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [isPending, startTransition] = useTransition();
 
     function handleDelete() {
         startTransition(async () => {
-            const res = await deleteUserAdminAction(userId);
+            const res = await mutate(api.admin.users[':id'].$delete({ param: { id: userId } }));
             if (res.success) {
                 toast.success(res.message);
                 setOpen(false);

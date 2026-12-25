@@ -1,14 +1,9 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Layers, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
-import {
-    createBatchAction,
-    deleteBatchAction,
-    updateBatchAction,
-} from '@/lib/actions/admin-operations.actions';
+import { api, useMutate } from '@/lib/api-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -59,7 +54,7 @@ export function BatchesManagerClient({
     batches: AdminBatchItem[];
     semesters: SemesterRecord[];
 }) {
-    const router = useRouter();
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [search, setSearch] = useState('');
 
@@ -102,7 +97,7 @@ export function BatchesManagerClient({
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
         startTransition(async () => {
-            const res = await createBatchAction({
+            const res = await mutate(api.admin.batches.$post({ json: {
                 code: newCode.trim().toUpperCase(),
                 name: newName.trim(),
                 batchType: newType,
@@ -111,7 +106,7 @@ export function BatchesManagerClient({
                 semesterIds: newSemesterIds,
                 description: newDesc.trim() || undefined,
                 isActive: newActive,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setNewCode('');
@@ -123,7 +118,6 @@ export function BatchesManagerClient({
                 setNewDesc('');
                 setNewActive(true);
                 setCreateOpen(false);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -134,7 +128,7 @@ export function BatchesManagerClient({
         e.preventDefault();
         if (!editTarget) return;
         startTransition(async () => {
-            const res = await updateBatchAction({
+            const res = await mutate(api.admin.batches.$patch({ json: {
                 batchId: editTarget.id,
                 code: editCode.trim().toUpperCase(),
                 name: editName.trim(),
@@ -144,11 +138,10 @@ export function BatchesManagerClient({
                 semesterIds: editSemesterIds,
                 description: editDesc.trim() || undefined,
                 isActive: editActive,
-            });
+            } }));
             if (res.success) {
                 toast.success(res.message);
                 setEditTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }
@@ -158,11 +151,10 @@ export function BatchesManagerClient({
     const handleDelete = () => {
         if (!deleteTarget) return;
         startTransition(async () => {
-            const res = await deleteBatchAction(deleteTarget.id);
+            const res = await mutate(api.admin.batches[':id'].$delete({ param: { id: deleteTarget.id } }));
             if (res.success) {
                 toast.success(res.message);
                 setDeleteTarget(null);
-                router.refresh();
             } else {
                 toast.error(res.message);
             }

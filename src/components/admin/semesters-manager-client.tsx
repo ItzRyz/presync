@@ -2,12 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Archive, ArchiveRestore, CalendarRange, CheckCircle2, Edit3, Plus } from 'lucide-react';
-import {
-    activateSemesterAction,
-    archiveSemesterAction,
-    createSemesterAction,
-    updateSemesterAction,
-} from '@/lib/actions/semester.actions';
+import { api, useMutate } from '@/lib/api-client';
 import type { SemesterWithStats } from '@/lib/db/queries/semesters';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export function SemestersManagerClient({ semesters }: { semesters: SemesterWithStats[] }) {
+    const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
         null
@@ -61,14 +57,14 @@ export function SemestersManagerClient({ semesters }: { semesters: SemesterWithS
         setFeedback(null);
         startTransition(async () => {
             const res = editing
-                ? await updateSemesterAction({
+                ? await mutate(api.admin.semesters.$patch({ json: {
                       semesterId: editing.id,
                       code,
                       name,
                       startDate,
                       endDate,
-                  })
-                : await createSemesterAction({ code, name, startDate, endDate });
+                  } }))
+                : await mutate(api.admin.semesters.$post({ json: { code, name, startDate, endDate } }));
 
             setFeedback({ type: res.success ? 'success' : 'error', message: res.message });
             if (res.success) {
@@ -80,7 +76,7 @@ export function SemestersManagerClient({ semesters }: { semesters: SemesterWithS
     const handleActivate = (sem: SemesterWithStats) => {
         setFeedback(null);
         startTransition(async () => {
-            const res = await activateSemesterAction(sem.id);
+            const res = await mutate(api.admin.semesters[':id'].activate.$post({ param: { id: sem.id } }));
             setFeedback({ type: res.success ? 'success' : 'error', message: res.message });
         });
     };
@@ -88,7 +84,7 @@ export function SemestersManagerClient({ semesters }: { semesters: SemesterWithS
     const handleToggleArchive = (sem: SemesterWithStats) => {
         setFeedback(null);
         startTransition(async () => {
-            const res = await archiveSemesterAction(sem.id);
+            const res = await mutate(api.admin.semesters[':id'].archive.$post({ param: { id: sem.id } }));
             setFeedback({ type: res.success ? 'success' : 'error', message: res.message });
         });
     };

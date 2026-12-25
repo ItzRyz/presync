@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { updateUserRolesAction } from '@/lib/actions/rbac.actions';
+import { api, useMutate } from '@/lib/api-client';
 import type { RoleCode } from '@/lib/rbac';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +34,7 @@ export function UserRoleDialog({
     currentRoles: RoleCode[];
     availableRoles?: { code: string; name: string; description: string | null }[];
 }) {
+    const mutate = useMutate();
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<RoleCode[]>(currentRoles);
     const [isPending, startTransition] = useTransition();
@@ -54,7 +55,7 @@ export function UserRoleDialog({
 
     function handleSave() {
         startTransition(async () => {
-            const res = await updateUserRolesAction(userId, selected);
+            const res = await mutate(api.admin.users.roles.$put({ json: { userId, roleCodes: selected } }));
             if (res.success) {
                 toast.success(res.message);
                 setOpen(false);

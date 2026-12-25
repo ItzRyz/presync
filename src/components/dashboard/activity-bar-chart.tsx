@@ -200,8 +200,8 @@ export function ActivityBarChart({
                                     ? m.cashIn > 0
                                         ? Math.max(12, Math.round((m.cashIn / maxCashIn) * 100))
                                         : 8
-                                    : m.attendanceRate > 0
-                                      ? Math.max(12, m.attendanceRate)
+                                    : (m.attendanceRate ?? 0) > 0
+                                      ? Math.max(12, m.attendanceRate ?? 0)
                                       : 8;
 
                             const hasData =
@@ -233,7 +233,9 @@ export function ActivityBarChart({
                                                     </span>
                                                     <span className="opacity-60">&bull;</span>
                                                     <span>
-                                                        {m.attendanceRate}% ({m.presentCount} hadir)
+                                                        {m.attendanceRate === null
+                                                            ? 'Belum ada presensi'
+                                                            : `${m.attendanceRate}% (${m.presentCount} hadir)`}
                                                     </span>
                                                 </div>
                                             </div>

@@ -1,11 +1,13 @@
 import { connection } from 'next/server';
 import { CheckCircle2, Clock, History } from 'lucide-react';
+import { isInSemester, tallyAttendance } from '@/lib/attendance';
 import {
     getActiveSemester,
     listAttendanceHistoryForUser,
     listBatches,
     listRecentAttendanceHistory,
     listSemesters,
+    loadAttendanceData,
 } from '@/lib/db/queries';
 import { hasAnyRole, requireMenuAccess } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
@@ -46,20 +48,16 @@ export default async function ClassesHistoryPage({
     const selectedBatchObj = batches.find((b) => b.id === selectedBatchId);
 
     const showAll = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
-    const rawRecords = showAll
-        ? await listRecentAttendanceHistory()
-        : await listAttendanceHistoryForUser(user.id);
+    const [rawRecords, attendanceData] = await Promise.all([
+        showAll ? listRecentAttendanceHistory() : listAttendanceHistoryForUser(user.id),
+        loadAttendanceData(showAll ? {} : { userId: user.id }),
+    ]);
 
     const records = rawRecords.filter((r) => {
         if (selectedSemesterId !== 'ALL') {
-            const classSemId = r.session.class.semesterId;
-            if (classSemId) {
-                if (classSemId !== selectedSemesterId) return false;
-            } else if (selectedSemesterObj) {
-                const sDate = r.session.sessionDate;
-                if (sDate < selectedSemesterObj.startDate || sDate > selectedSemesterObj.endDate) {
-                    return false;
-                }
+            const { sessionDate, class: cls } = r.session;
+            if (selectedSemesterObj && !isInSemester(cls.semesterId, sessionDate, selectedSemesterObj)) {
+                return false;
             }
         }
         if (selectedBatchId !== 'ALL' && selectedBatchObj) {
@@ -91,8 +89,18 @@ export default async function ClassesHistoryPage({
         METHOD_LABELS[r.scanMethod] || r.scanMethod,
     ]);
 
-    const presentCount = records.filter((r) => r.status === 'PRESENT').length;
-    const rate = records.length > 0 ? Math.round((presentCount / records.length) * 100) : 100;
+    const { present, rate } = tallyAttendance(
+        attendanceData,
+        (session, member) =>
+            (selectedSemesterId === 'ALL' ||
+                !selectedSemesterObj ||
+                isInSemester(session.class.semesterId, session.sessionDate, selectedSemesterObj)) &&
+            (selectedBatchId === 'ALL' ||
+                !selectedBatchObj ||
+                session.class.batchId === selectedBatchId ||
+                member.batchId === selectedBatchId ||
+                member.batch === selectedBatchObj.code)
+    );
 
     return (
         <div className="grid gap-6">
@@ -140,8 +148,8 @@ export default async function ClassesHistoryPage({
                         <CheckCircle2 className="size-4" />
                     </div>
                     <div className="mt-3">
-                        <span className="font-mono text-2xl font-bold text-foreground">{presentCount}</span>
-                        <p className="mt-0.5 text-xs text-muted-foreground">Total Kehadiran (Hadir)</p>
+                        <span className="font-mono text-2xl font-bold text-foreground">{present}</span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Hadir di Sesi yang Sudah Ditutup</p>
                     </div>
                 </Card>
 
@@ -150,8 +158,10 @@ export default async function ClassesHistoryPage({
                         <Clock className="size-4" />
                     </div>
                     <div className="mt-3">
-                        <span className="font-mono text-2xl font-bold text-foreground">{rate}%</span>
-                        <p className="mt-0.5 text-xs text-muted-foreground">Rasio Kehadiran</p>
+                        <span className="font-mono text-2xl font-bold text-foreground">
+                            {rate === null ? '–' : `${rate}%`}
+                        </span>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Persentase Kehadiran</p>
                     </div>
                 </Card>
             </div>

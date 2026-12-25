@@ -3,8 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { buildClassRecap, isClassMember, isLate, type RecapSheet } from '@/lib/attendance';
 import { db } from '@/lib/db';
-import { attendances, classSessions, users } from '@/lib/db/schema';
+import { loadAttendanceData } from '@/lib/db/queries/attendance';
+import { attendances, classes, classSessions, users } from '@/lib/db/schema';
 import { requireRoles } from '@/lib/rbac';
 import { recordAuditLog } from '@/lib/audit';
 import {
@@ -59,7 +62,13 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
             () =>
                 db.query.classSessions.findFirst({
                     where: eq(classSessions.id, sessionId),
-                    columns: { id: true, classId: true, isOpen: true },
+                    columns: { id: true, classId: true, isOpen: true, sessionDate: true },
+                    with: {
+                        class: {
+                            columns: { divisionId: true, batchId: true, startTime: true },
+                            with: { batch: { columns: { code: true } } },
+                        },
+                    },
                 })
         );
         if (!session) {
@@ -75,7 +84,15 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
             () =>
                 db.query.users.findFirst({
                     where: eq(users.barcodeId, code),
-                    columns: { id: true, fullName: true, barcodeId: true, isActive: true },
+                    columns: {
+                        id: true,
+                        fullName: true,
+                        barcodeId: true,
+                        isActive: true,
+                        divisionId: true,
+                        batchId: true,
+                        batch: true,
+                    },
                 })
         );
         if (!member) {
@@ -85,6 +102,12 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
             return { success: false, message: `Akun ${member.fullName} tidak aktif.` };
         }
 
+        const scannedAt = new Date();
+        const status = isLate(scannedAt, session.sessionDate, session.class.startTime)
+            ? 'LATE'
+            : 'PRESENT';
+        const guestNote = isClassMember(member, session.class) ? '' : ' (tamu, di luar kelas ini)';
+
         // Unique index (session_id, user_id) menjadi penjaga akhir double-scan,
         // termasuk saat dua scan untuk anggota yang sama masuk bersamaan.
         const inserted = await db
@@ -93,13 +116,15 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
                 sessionId,
                 userId: member.id,
                 scanMethod: SCAN_METHOD[format],
+                status,
                 scannedBy: operator.id,
+                scannedAt,
             })
             .onConflictDoNothing({ target: [attendances.sessionId, attendances.userId] })
             .returning({ id: attendances.id });
 
         if (inserted.length === 0) {
-            return { success: false, message: `${member.fullName} sudah tercatat hadir di sesi ini.` };
+            return { success: false, message: `${member.fullName} sudah tercatat di sesi ini.` };
         }
 
         await recordAuditLog({
@@ -113,6 +138,7 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
                 sessionId,
                 userId: member.id,
                 memberName: member.fullName,
+                status,
                 scanMethod: SCAN_METHOD[format],
             },
         });
@@ -121,7 +147,7 @@ export async function scanAttendanceAction(input: ScanAttendanceInput): Promise<
         revalidatePath(`/classes/${session.classId}`);
         return {
             success: true,
-            message: `${member.fullName} tercatat hadir.`,
+            message: `${member.fullName} tercatat ${status === 'LATE' ? 'terlambat' : 'hadir'}${guestNote}.`,
             member: { fullName: member.fullName, barcodeId: member.barcodeId },
         };
     } catch (error) {
@@ -260,6 +286,35 @@ export async function updateAttendanceStatusAction(
             success: true,
             message: `Status kehadiran ${existing.user.fullName} diubah menjadi ${ATTENDANCE_STATUS_LABELS[parsed.data.status]}.`,
         };
+    } catch (error) {
+        unstable_rethrow(error);
+        return {
+            success: false,
+            message: error instanceof Error ? error.message : 'Terjadi kesalahan sistem.',
+        };
+    }
+}
+
+export async function getClassRecapAction(
+    classId: string
+): Promise<{ success: true; className: string; sheets: RecapSheet[] } | { success: false; message: string }> {
+    try {
+        await requireRoles(['ADMIN', 'CLASS_MANAGER']);
+
+        if (!z.uuid().safeParse(classId).success) {
+            return { success: false, message: 'ID kelas tidak valid.' };
+        }
+
+        const [cls, data] = await Promise.all([
+            db.query.classes.findFirst({
+                where: eq(classes.id, classId),
+                columns: { name: true },
+            }),
+            loadAttendanceData({ classId }),
+        ]);
+        if (!cls) return { success: false, message: 'Kelas tidak ditemukan.' };
+
+        return { success: true, className: cls.name, sheets: buildClassRecap(data) };
     } catch (error) {
         unstable_rethrow(error);
         return {

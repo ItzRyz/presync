@@ -44,6 +44,7 @@ export async function findClassWithSessions(classId: string) {
         where: eq(classes.id, classId),
         with: {
             division: true,
+            batch: { columns: { code: true } },
             sessions: {
                 orderBy: desc(classSessions.sessionDate),
                 with: {
@@ -61,6 +62,9 @@ export async function findClassWithSessions(classId: string) {
                                     id: true,
                                     fullName: true,
                                     barcodeId: true,
+                                    divisionId: true,
+                                    batchId: true,
+                                    batch: true,
                                 },
                             },
                         },

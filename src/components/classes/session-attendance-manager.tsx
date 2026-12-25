@@ -44,6 +44,7 @@ export type SessionAttendanceRecord = {
         fullName: string;
         barcodeId: string;
     };
+    isGuest: boolean;
 };
 
 const statusItems = ATTENDANCE_STATUSES.map((status) => ({
@@ -149,7 +150,14 @@ export function SessionAttendanceManager({
                                 ) : (
                                     attendances.map((a) => (
                                         <TableRow key={a.id}>
-                                            <TableCell className="font-medium">{a.user.fullName}</TableCell>
+                                            <TableCell className="font-medium">
+                                                {a.user.fullName}
+                                                {a.isGuest && (
+                                                    <Badge variant="outline" className="ml-2">
+                                                        Tamu
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
                                             <TableCell className="font-mono text-xs">{a.user.barcodeId}</TableCell>
                                             <TableCell>
                                                 <Badge variant="outline">{a.scanMethod}</Badge>

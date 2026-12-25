@@ -1,7 +1,10 @@
-import { gte, eq, sql } from 'drizzle-orm';
+import { gte, sql } from 'drizzle-orm';
+import { isInSemester, tallyAttendance, type AttendanceTally } from '@/lib/attendance';
 import { wibMonthKey } from '@/lib/wib';
 import { db } from '../client';
-import { attendances, cashTransactions, classSessions, users } from '../schema';
+import { cashTransactions } from '../schema';
+import { loadAttendanceData } from './attendance';
+import { getActiveSemester } from './semesters';
 
 export interface MonthlyActivityTrend {
     key: string; // YYYY-MM
@@ -12,14 +15,15 @@ export interface MonthlyActivityTrend {
     txInCount: number;
     txOutCount: number;
     presentCount: number;
-    sessionCount: number;
-    attendanceRate: number; // 0..100
+    attendanceRate: number | null; // 0..100, null jika belum ada sesi yang dihitung
 }
 
 export interface DashboardActivityTrendsResult {
     months: MonthlyActivityTrend[];
     cashInMomPct: number;
     cashOutMomPct: number;
+    /** Kehadiran semester aktif, atau 12 bulan terakhir jika tidak ada semester aktif. */
+    attendance: AttendanceTally;
 }
 
 const MONTH_LABELS_ID = [
@@ -51,7 +55,7 @@ export async function getDashboardMonthlyTrends(
     const startMonthDate = new Date(Date.UTC(nowYear, nowMonth - monthCount, 1));
     const startDateStr = startMonthDate.toISOString().slice(0, 10);
 
-    const [cashRows, attendanceRows, activeUserRows] = await Promise.all([
+    const [cashRows, attendanceData, activeSemester] = await Promise.all([
         db
             .select({
                 ym: sql<string>`to_char(${cashTransactions.transactionDate} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM')`,
@@ -63,26 +67,11 @@ export async function getDashboardMonthlyTrends(
             .from(cashTransactions)
             .where(gte(cashTransactions.transactionDate, new Date(`${startDateStr}T00:00:00+07:00`)))
             .groupBy(sql`1`),
-        db
-            .select({
-                ym: sql<string>`to_char(${classSessions.sessionDate}::timestamp, 'YYYY-MM')`,
-                sessionCount: sql<number>`count(distinct ${classSessions.id})::int`,
-                presentCount: sql<number>`count(distinct case when ${attendances.status} in ('PRESENT', 'LATE') then ${attendances.id} end)::int`,
-            })
-            .from(classSessions)
-            .leftJoin(attendances, eq(classSessions.id, attendances.sessionId))
-            .where(gte(classSessions.sessionDate, startDateStr))
-            .groupBy(sql`1`),
-        db
-            .select({
-                activeCount: sql<number>`count(*) filter (where ${users.isActive} = true)::int`,
-            })
-            .from(users),
+        loadAttendanceData({ fromDate: startDateStr }),
+        getActiveSemester(),
     ]);
 
     const cashMap = new Map(cashRows.map((r) => [r.ym, r]));
-    const attMap = new Map(attendanceRows.map((r) => [r.ym, r]));
-    const activeMembers = Math.max(1, activeUserRows[0]?.activeCount ?? 1);
 
     const months: MonthlyActivityTrend[] = [];
     for (let i = 0; i < monthCount; i++) {
@@ -93,13 +82,10 @@ export async function getDashboardMonthlyTrends(
         const label = MONTH_LABELS_ID[monthIdx] ?? String(monthIdx + 1);
 
         const cash = cashMap.get(key);
-        const att = attMap.get(key);
-
-        const sessionCount = att?.sessionCount ?? 0;
-        const presentCount = att?.presentCount ?? 0;
-        const expectedTotal = sessionCount * activeMembers;
-        const attendanceRate =
-            expectedTotal > 0 ? Math.min(100, Math.round((presentCount / expectedTotal) * 100)) : 0;
+        const attendance = tallyAttendance({
+            ...attendanceData,
+            sessions: attendanceData.sessions.filter((s) => s.sessionDate.startsWith(key)),
+        });
 
         months.push({
             key,
@@ -109,9 +95,8 @@ export async function getDashboardMonthlyTrends(
             cashOut: cash?.totalOut ?? 0,
             txInCount: cash?.txInCount ?? 0,
             txOutCount: cash?.txOutCount ?? 0,
-            presentCount,
-            sessionCount,
-            attendanceRate,
+            presentCount: attendance.present,
+            attendanceRate: attendance.rate,
         });
     }
 
@@ -122,5 +107,13 @@ export async function getDashboardMonthlyTrends(
         months,
         cashInMomPct: computeMomPct(latest?.cashIn ?? 0, prev?.cashIn ?? 0),
         cashOutMomPct: computeMomPct(latest?.cashOut ?? 0, prev?.cashOut ?? 0),
+        attendance: tallyAttendance({
+            ...attendanceData,
+            sessions: attendanceData.sessions.filter(
+                (s) =>
+                    !activeSemester ||
+                    isInSemester(s.class.semesterId, s.sessionDate, activeSemester)
+            ),
+        }),
     };
 }

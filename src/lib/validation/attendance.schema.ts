@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// ISC + 2 digit tahun + 2 digit kode divisi + 3 digit sequence. Contoh: ISC2601009
-export const BARCODE_ID_PATTERN = /^ISC\d{7}$/;
+// ISC + 2 digit tahun + 2 digit kode divisi + minimal 3 digit sequence. Contoh: ISC2601009
+export const BARCODE_ID_PATTERN = /^ISC\d{7,}$/;
 
 // Nama format mengikuti `formatName` dari html5-qrcode.
 export const SCANNED_FORMATS = ['QR_CODE', 'CODE_128'] as const;

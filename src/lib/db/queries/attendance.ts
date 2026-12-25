@@ -1,7 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 
+import type { AttendanceData } from "@/lib/attendance";
 import { db } from "../client";
-import { attendances } from "../schema";
+import { attendances, classSessions, users } from "../schema";
 
 const HISTORY_LIMIT = 250;
 
@@ -31,10 +32,64 @@ export async function listAttendanceHistoryForUser(userId: string) {
     });
 }
 
-export async function listRecentAttendanceHistory() {
+export async function listRecentAttendanceHistory(limit = HISTORY_LIMIT) {
     return db.query.attendances.findMany({
         orderBy: desc(attendances.scannedAt),
-        limit: HISTORY_LIMIT,
+        limit,
         with: historyRelations,
     });
+}
+
+/**
+ * Data mentah untuk menghitung kehadiran dengan aturan di lib/attendance.
+ * shortcut: dihitung di aplikasi, pindahkan ke SQL jika catatan absensi mencapai puluhan ribu.
+ */
+export async function loadAttendanceData(
+    filter: { classId?: string; fromDate?: string; userId?: string } = {}
+): Promise<AttendanceData> {
+    const sessionFilter = and(
+        filter.classId ? eq(classSessions.classId, filter.classId) : undefined,
+        filter.fromDate ? gte(classSessions.sessionDate, filter.fromDate) : undefined
+    );
+
+    const [sessions, members, records] = await Promise.all([
+        db.query.classSessions.findMany({
+            where: sessionFilter,
+            columns: { id: true, topic: true, sessionDate: true, isOpen: true },
+            orderBy: [asc(classSessions.sessionDate), asc(classSessions.createdAt)],
+            with: {
+                class: {
+                    columns: { id: true, divisionId: true, batchId: true, semesterId: true },
+                    with: { batch: { columns: { code: true } } },
+                },
+            },
+        }),
+        db.query.users.findMany({
+            where: filter.userId ? eq(users.id, filter.userId) : undefined,
+            columns: {
+                id: true,
+                fullName: true,
+                barcodeId: true,
+                divisionId: true,
+                batchId: true,
+                batch: true,
+                isActive: true,
+                createdAt: true,
+            },
+            orderBy: asc(users.fullName),
+        }),
+        db
+            .select({
+                sessionId: attendances.sessionId,
+                userId: attendances.userId,
+                status: attendances.status,
+            })
+            .from(attendances)
+            .innerJoin(classSessions, eq(attendances.sessionId, classSessions.id))
+            .where(
+                and(sessionFilter, filter.userId ? eq(attendances.userId, filter.userId) : undefined)
+            ),
+    ]);
+
+    return { sessions, members, records };
 }

@@ -1,27 +1,27 @@
 'use client';
 
-import { ArrowUpRight, TrendingUp } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface GaugeMetricProps {
-    value: number; // 0 to 100
+    value: number | null; // 0 to 100, null jika belum ada data
     title?: string;
     subtitle?: string;
-    presentSessions: number;
-    totalSessions: number;
+    presentCount: number;
+    expectedCount: number;
 }
 
 export function GaugeMetric({
-    value = 51.2,
+    value,
     title = 'Tingkat Presensi Hadir',
-    subtitle = 'Rasio kehadiran mahasiswa di seluruh sesi kelas aktif',
-    presentSessions,
-    totalSessions,
+    subtitle = 'Seluruh kelas pada semester berjalan',
+    presentCount,
+    expectedCount,
 }: GaugeMetricProps) {
     // Generate dashed ticks for the semi-circular arc
     // Angle runs from 180 deg (left) to 0 deg (right), total 180 degrees
     const totalTicks = 20;
-    const activeTicks = Math.round((Math.min(Math.max(value, 0), 100) / 100) * totalTicks);
+    const activeTicks = Math.round((Math.min(Math.max(value ?? 0, 0), 100) / 100) * totalTicks);
     const radius = 64;
     const centerX = 80;
     const centerY = 74;
@@ -77,12 +77,8 @@ export function GaugeMetric({
 
                     {/* Centered Percentage Value */}
                     <div className="absolute top-10 flex flex-col items-center">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                            <TrendingUp className="size-2.5" />
-                            +5.2%
-                        </span>
                         <div className="mt-1 font-mono text-2xl font-bold tracking-tight text-foreground">
-                            {value}%
+                            {value === null ? '–' : `${value}%`}
                         </div>
                         <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
                             Rasio Hadir
@@ -91,21 +87,23 @@ export function GaugeMetric({
                 </div>
 
                 <p className="mt-4 text-center text-xs text-muted-foreground">
-                    Performa kehadiran kelas semester berjalan tergolong sangat baik.
+                    {value === null
+                        ? 'Belum ada sesi yang ditutup, jadi belum ada yang bisa dihitung.'
+                        : 'Dihitung dari sesi yang sudah ditutup. Izin tidak mengurangi persentase.'}
                 </p>
 
                 {/* Twin Footer Metrics */}
                 <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-3">
                     <div className="text-center">
-                        <p className="text-[11px] text-muted-foreground">Sesi Hadir</p>
+                        <p className="text-[11px] text-muted-foreground">Hadir</p>
                         <p className="font-mono text-base font-bold text-foreground">
-                            {presentSessions} Sesi
+                            {presentCount}
                         </p>
                     </div>
                     <div className="border-l border-border/60 text-center">
-                        <p className="text-[11px] text-muted-foreground">Total Absensi</p>
+                        <p className="text-[11px] text-muted-foreground">Wajib Hadir</p>
                         <p className="font-mono text-base font-bold text-foreground">
-                            {totalSessions} Data
+                            {expectedCount}
                         </p>
                     </div>
                 </div>

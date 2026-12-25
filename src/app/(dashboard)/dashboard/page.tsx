@@ -48,22 +48,16 @@ export default async function DashboardPage() {
     const canScan = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const canManageCash = hasAnyRole(user.roles, ['ADMIN', 'TREASURER']);
 
-    const [ledgerSummary, recentAttendances, activeClasses, activityTrends] = await Promise.all([
+    const [ledgerSummary, latestScans, activeClasses, activityTrends] = await Promise.all([
         getGeneralLedgerSummary(),
-        listRecentAttendanceHistory(),
+        listRecentAttendanceHistory(5),
         listClassesWithDivision(),
         getDashboardMonthlyTrends(12),
     ]);
 
     const { currentBalance, totalIn, totalOut, recentEntries } = ledgerSummary;
 
-    const presentCount = recentAttendances.filter((a) => a.status === 'PRESENT').length;
-    const attendanceRate =
-        recentAttendances.length > 0
-            ? Math.round((presentCount / recentAttendances.length) * 100)
-            : 100;
-
-    const latestScans = recentAttendances.slice(0, 5);
+    const { attendance } = activityTrends;
 
     // Compute greeting based on local time
     const currentHour = new Date().getHours();
@@ -174,13 +168,10 @@ export default async function DashboardPage() {
                         <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="size-4" />
                         </div>
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            +3%
-                        </span>
                     </div>
                     <div className="mt-3">
                         <span className="font-mono text-2xl font-bold tracking-tight text-foreground">
-                            {attendanceRate}%
+                            {attendance.rate === null ? '–' : `${attendance.rate}%`}
                         </span>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                             Rasio Kehadiran Mahasiswa
@@ -357,9 +348,9 @@ export default async function DashboardPage() {
 
                     {/* Success Rate / Semi-Circular Gauge (matching reference right bottom card) */}
                     <GaugeMetric
-                        value={attendanceRate}
-                        presentSessions={presentCount}
-                        totalSessions={recentAttendances.length}
+                        value={attendance.rate}
+                        presentCount={attendance.present}
+                        expectedCount={attendance.expected}
                     />
                 </div>
             </div>

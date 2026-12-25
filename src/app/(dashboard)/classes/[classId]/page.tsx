@@ -3,9 +3,11 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { ArrowLeft, CalendarDays, ScanLine } from 'lucide-react';
 import { z } from 'zod';
+import { isClassMember } from '@/lib/attendance';
 import { findClassWithSessions, listActiveMembers } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
+import { ClassRecapButton } from '@/components/classes/class-recap-button';
 import { CreateSessionDialog } from '@/components/classes/create-session-dialog';
 import { SessionAttendanceManager } from '@/components/classes/session-attendance-manager';
 import { SessionToggleButton } from '@/components/classes/session-toggle-button';
@@ -41,6 +43,13 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
         barcodeId: m.barcodeId,
         divisionName: m.division?.name ?? null,
     }));
+    const sessions = classData.sessions.map((s) => ({
+        ...s,
+        attendances: s.attendances.map((a) => ({
+            ...a,
+            isGuest: !isClassMember(a.user, classData),
+        })),
+    }));
     const openSession = classData.sessions.find((s) => s.isOpen);
 
     return (
@@ -74,9 +83,10 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                         <p className="pt-1 text-sm text-muted-foreground">{classData.description}</p>
                     )}
                 </div>
-                {canManage && classData.isActive && (
+                {canManage && (
                     <div className="flex flex-wrap items-center gap-2">
-                        {openSession && (
+                        {sessions.length > 0 && <ClassRecapButton classId={classData.id} />}
+                        {classData.isActive && openSession && (
                             <Button
                                 render={<Link href={`/classes/scan?sessionId=${openSession.id}`} />}
                                 size="sm"
@@ -86,7 +96,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                 Scan Sesi Aktif
                             </Button>
                         )}
-                        <CreateSessionDialog classId={classData.id} />
+                        {classData.isActive && <CreateSessionDialog classId={classData.id} />}
                     </div>
                 )}
             </div>
@@ -111,7 +121,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
             ) : (
                 <>
                     <div className="grid gap-3 md:hidden">
-                        {classData.sessions.map((s) => (
+                        {sessions.map((s) => (
                             <Card key={s.id} className="grid gap-3 p-4 shadow-2xs">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="grid gap-1">
@@ -165,7 +175,7 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {classData.sessions.map((s) => (
+                                {sessions.map((s) => (
                                     <TableRow key={s.id}>
                                         <TableCell className="font-mono text-xs">
                                             {s.sessionDate}

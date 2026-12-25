@@ -6,8 +6,8 @@ export const CACHE_KEYS = {
     ACTIVE_SEMESTER: 'presync:v2:active_semester',
     DIVISIONS: 'presync:v2:divisions',
     BATCHES: 'presync:v2:batches',
-    session: (sessionId: string) => `presync:v2:session:${sessionId}`,
-    barcode: (code: string) => `presync:v2:barcode:${code}`,
+    session: (sessionId: string) => `presync:v3:session:${sessionId}`,
+    barcode: (code: string) => `presync:v3:barcode:${code}`,
     scanDedupe: (sessionId: string, code: string) =>
         `presync:v2:scan_dedupe:${sessionId}:${code}`,
 } as const;

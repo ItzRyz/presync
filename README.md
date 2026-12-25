@@ -53,7 +53,7 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 
 ### 1. Mendapatkan Akun
 1. Akun dibuat oleh Administrator. Minta pengurus mendaftarkan Anda dengan **Nama Lengkap**, **Email**, dan **Divisi** (*Web Development*, *UI/UX*, atau *Machine Learning*).
-2. Pengurus memberikan **Kata Sandi** awal. Ganti kata sandi itu di halaman **Profil** setelah masuk.
+2. Anda menerima **link undangan** lewat email atau langsung dari pengurus. Buka link itu dan buat kata sandi sendiri. Link berlaku 7 hari dan hanya bisa dipakai sekali.
 3. Akun Anda otomatis mendapatkan **ID ISC** beserta kartu QR/Barcode.
 
 ### 2. Masuk ke Aplikasi
@@ -63,7 +63,8 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 4. Klik **Masuk** untuk menuju **Dashboard**.
 
 ### 3. Lupa Kata Sandi
-- Jika lupa kata sandi, hubungi pengurus melalui bagian [Kontak Bantuan](#kontak-bantuan--pengurus). Administrator akan mengatur ulang kata sandi Anda.
+- Klik **Lupa password?** di halaman masuk, lalu buka link yang dikirim ke email Anda (berlaku 1 jam).
+- Jika tulisan itu berbunyi "Hubungi pengurus ISC", mintalah link reset melalui bagian [Kontak Bantuan](#kontak-bantuan--pengurus).
 
 ---
 
@@ -114,7 +115,7 @@ Modul keuangan menjaga transparansi dana ISC:
 ### 5. Panel Admin
 *(Khusus Administrator)*
 Melalui menu **Konsol Admin (`/admin`)**, pengurus inti dapat mengelola keseluruhan sistem:
-- **Pengguna & Role (`/admin/users`, `/admin/roles`)**: Menambah anggota baru, mengimpor data anggota massal via Excel (kolom **Password** wajib diisi), mengaktifkan/menonaktifkan akun, serta mengatur peran pengguna.
+- **Pengguna & Role (`/admin/users`, `/admin/roles`)**: Menambah anggota baru, mengimpor data anggota massal via Excel (setiap anggota mendapat link undangan untuk membuat kata sandi), mengaktifkan/menonaktifkan akun, serta mengatur peran pengguna.
 - **Divisi & Batch (`/admin/divisions`, `/admin/batches`)**: Mengelola daftar divisi dan angkatan (*Batch Reguler* berdurasi 1,5 semester maupun *Batch ICC / sub-batch* berdurasi 2 bulan).
 - **Master Semester (`/admin/semesters`)**: Menentukan **Semester Aktif** yang sedang berjalan. Saat periode berganti, data lama otomatis terarsip rapi sehingga tetap bisa dilihat kapan saja lewat filter semester.
 - **Hak Akses Menu (`/admin/permissions`)**: Mengatur menu apa saja yang boleh diakses tiap peran atau pengguna tertentu.

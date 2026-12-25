@@ -4,29 +4,15 @@ import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Eye, EyeOff, KeyRound, Lock, Save, ShieldCheck, User } from 'lucide-react';
 import { api, send, useMutate } from '@/lib/api-client';
+import { useSessionUser } from '@/stores/user-store';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-interface ProfileClientProps {
-    fullName: string;
-    email: string;
-    barcodeId: string;
-    batch: string;
-    divisionName: string | null;
-    roles: string[];
-}
-
-export function ProfileClient({
-    fullName: initialFullName,
-    email,
-    barcodeId,
-    batch,
-    divisionName,
-    roles,
-}: ProfileClientProps) {
+export function ProfileClient() {
+    const { fullName: initialFullName, email, barcodeId, batch, divisionName, roles } = useSessionUser();
     const mutate = useMutate();
     const [isProfilePending, startProfileTransition] = useTransition();
     const [isPasswordPending, startPasswordTransition] = useTransition();

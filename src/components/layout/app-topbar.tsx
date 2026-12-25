@@ -21,15 +21,11 @@ import {
 } from 'lucide-react';
 import { logout } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { useSessionUser } from '@/stores/user-store';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-export type RoleCode = 'ADMIN' | 'CLASS_MANAGER' | 'TREASURER' | 'MEMBER' | string;
-
-function hasRole(userRoles: RoleCode[], allowed: RoleCode[]): boolean {
-    return allowed.some((r) => userRoles.includes(r));
-}
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -47,41 +43,26 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 
-type TopbarUser = {
-    fullName: string;
-    email: string;
-    barcodeId: string;
-    divisionName: string | null;
-    roles: RoleCode[];
-    allowedMenus?: string[];
-};
-
-export function AppTopbar({
-    user,
-    activeSemesterName,
-}: {
-    user: TopbarUser;
-    activeSemesterName?: string | null;
-}) {
+export function AppTopbar({ activeSemesterName }: { activeSemesterName: string | null }) {
+    const user = useSessionUser();
     const pathname = usePathname();
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    const hasMenu = (key: string, fallback: boolean) =>
-        user.allowedMenus ? user.allowedMenus.includes(key) : fallback;
+    const hasMenu = (key: string) => user.allowedMenus.includes(key);
 
-    const canDashboard = hasMenu('dashboard', true);
-    const canClassesList = hasMenu('classes.list', true);
-    const canScan = hasMenu('classes.scan', hasRole(user.roles, ['ADMIN', 'CLASS_MANAGER']));
-    const canHistory = hasMenu('classes.history', true);
+    const canDashboard = hasMenu('dashboard');
+    const canClassesList = hasMenu('classes.list');
+    const canScan = hasMenu('classes.scan');
+    const canHistory = hasMenu('classes.history');
     const canAnyClasses = canClassesList || canScan || canHistory;
 
-    const canFinanceDash = hasMenu('finance.dashboard', true);
-    const canManageFinance = hasMenu('finance.dues', hasRole(user.roles, ['ADMIN', 'TREASURER']));
-    const canFinanceTx = hasMenu('finance.transactions', true);
-    const canFinanceLedger = hasMenu('finance.ledger', true);
+    const canFinanceDash = hasMenu('finance.dashboard');
+    const canManageFinance = hasMenu('finance.dues');
+    const canFinanceTx = hasMenu('finance.transactions');
+    const canFinanceLedger = hasMenu('finance.ledger');
     const canAnyFinance = canFinanceDash || canManageFinance || canFinanceTx || canFinanceLedger;
 
-    const isAdmin = hasMenu('admin.console', hasRole(user.roles, ['ADMIN']));
+    const isAdmin = hasMenu('admin.console');
 
     const isDashboardActive = pathname === '/dashboard';
     const isClassesActive = pathname.startsWith('/classes') || pathname.startsWith('/attendance');

@@ -19,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableState } from '@/stores/table-store';
 
 export interface AdminRoleItem {
     id: string;
@@ -33,7 +34,7 @@ const SYSTEM_ROLE_CODES = new Set(['ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBE
 export function RolesManagerClient({ roles }: { roles: AdminRoleItem[] }) {
     const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useTableState<string>('roles.search', '');
 
     // Create dialog
     const [createOpen, setCreateOpen] = useState(false);

@@ -32,6 +32,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useTableState } from '@/stores/table-store';
 
 export type AdminUserRow = {
     id: string;
@@ -69,12 +70,12 @@ export function UsersTableClient({
     batches: BatchOption[];
     currentUserId: string;
 }) {
-    const [search, setSearch] = useState('');
-    const [divisionFilter, setDivisionFilter] = useState('ALL');
-    const [batchFilter, setBatchFilter] = useState('ALL');
-    const [roleFilter, setRoleFilter] = useState('ALL');
-    const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
-    const [page, setPage] = useState(1);
+    const [search, setSearch] = useTableState<string>('users.search', '');
+    const [divisionFilter, setDivisionFilter] = useTableState<string>('users.divisionFilter', 'ALL');
+    const [batchFilter, setBatchFilter] = useTableState<string>('users.batchFilter', 'ALL');
+    const [roleFilter, setRoleFilter] = useTableState<string>('users.roleFilter', 'ALL');
+    const [statusFilter, setStatusFilter] = useTableState<'ALL' | 'ACTIVE' | 'INACTIVE'>('users.statusFilter', 'ALL');
+    const [page, setPage] = useTableState<number>('users.page', 1);
 
     const batchOptions = useMemo(
         () =>

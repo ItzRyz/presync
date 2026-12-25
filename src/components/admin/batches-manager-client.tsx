@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { SemesterRecord } from '@/lib/db/queries/semesters';
+import { useTableState } from '@/stores/table-store';
 
 export interface AdminBatchItem {
     id: string;
@@ -56,7 +57,7 @@ export function BatchesManagerClient({
 }) {
     const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useTableState<string>('batches.search', '');
 
     // Create dialog
     const [createOpen, setCreateOpen] = useState(false);

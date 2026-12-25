@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, send } from '@/lib/api-client';
@@ -12,12 +12,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { soundEffects } from '@/lib/sound';
+import { useScanStore } from '@/stores/scan-store';
 
 export type OpenSessionOption = { id: string; label: string };
-
-type ScanLogEntry = { key: number; ok: boolean; message: string; format: ScannedFormat };
-
-const MAX_LOG_ENTRIES = 10;
 
 export function ScanStation({
     sessions,
@@ -26,29 +23,29 @@ export function ScanStation({
     sessions: OpenSessionOption[];
     initialSessionId?: string;
 }) {
-    const validInitialId =
-        initialSessionId && sessions.some((s) => s.id === initialSessionId)
-            ? initialSessionId
-            : sessions[0]?.id ?? null;
-    const [sessionId, setSessionId] = useState<string | null>(validInitialId);
+    const { sessionId: selectedId, log, soundEnabled, selectSession, addLog, toggleSound } = useScanStore();
+    // Sesi yang dipilih sebelumnya bisa saja sudah ditutup.
+    const sessionId = sessions.some((s) => s.id === selectedId) ? selectedId : (sessions[0]?.id ?? null);
     const [manualCode, setManualCode] = useState('');
     const [isSubmittingCode, setIsSubmittingCode] = useState(false);
-    const [log, setLog] = useState<ScanLogEntry[]>([]);
-    const [soundEnabled, setSoundEnabled] = useState(() => soundEffects.isEnabled());
     const [scanStatus, setScanStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const sessionItems = sessions.map((s) => ({ value: s.id, label: s.label }));
 
+    // Link "Scan Presensi" dari halaman kelas mengalahkan pilihan sebelumnya.
+    useEffect(() => {
+        if (initialSessionId) selectSession(initialSessionId);
+    }, [initialSessionId, selectSession]);
+
     const handleToggleSound = () => {
-        const next = soundEffects.toggle();
-        setSoundEnabled(next);
-        if (next) soundEffects.playSuccess();
+        toggleSound();
+        if (!soundEnabled) soundEffects.playSuccess();
     };
 
     const handleScan = useCallback(
         async (code: string, format: ScannedFormat) => {
             if (!sessionId) {
                 toast.error('Pilih sesi terlebih dahulu.');
-                soundEffects.playError();
+                if (soundEnabled) soundEffects.playError();
                 setScanStatus('error');
                 setTimeout(() => setScanStatus('idle'), 1200);
                 return;
@@ -56,20 +53,18 @@ export function ScanStation({
             const res = await send(api.attendance.scan.$post({ json: { sessionId, code, format } }));
             if (res.success) {
                 toast.success(res.message);
-                soundEffects.playSuccess();
+                if (soundEnabled) soundEffects.playSuccess();
                 setScanStatus('success');
             } else {
                 toast.error(res.message);
-                soundEffects.playError();
+                if (soundEnabled) soundEffects.playError();
                 setScanStatus('error');
             }
             setTimeout(() => setScanStatus('idle'), 1200);
 
-            setLog((prev) =>
-                [{ key: Date.now(), ok: res.success, message: res.message, format }, ...prev].slice(0, MAX_LOG_ENTRIES)
-            );
+            addLog({ ok: res.success, message: res.message, format });
         },
-        [sessionId]
+        [sessionId, soundEnabled, addLog]
     );
 
     async function handleManualCodeSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -99,7 +94,7 @@ export function ScanStation({
                 <div className="flex items-end justify-between gap-2">
                     <div className="grid flex-1 min-w-0 gap-1.5">
                         <Label>Sesi aktif</Label>
-                        <Select value={sessionId} onValueChange={(v) => setSessionId(v as string | null)} items={sessionItems}>
+                        <Select value={sessionId} onValueChange={(v) => selectSession(v as string | null)} items={sessionItems}>
                             <SelectTrigger className="w-full min-w-0 overflow-hidden">
                                 <SelectValue placeholder="Pilih sesi" />
                             </SelectTrigger>

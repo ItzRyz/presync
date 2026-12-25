@@ -5,14 +5,6 @@
 
 class SoundEffects {
     private ctx: AudioContext | null = null;
-    private soundEnabled = true;
-
-    constructor() {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('presync:sound_enabled');
-            this.soundEnabled = saved !== null ? saved === 'true' : true;
-        }
-    }
 
     private getContext(): AudioContext | null {
         if (typeof window === 'undefined') return null;
@@ -28,27 +20,10 @@ class SoundEffects {
         return this.ctx;
     }
 
-    public isEnabled(): boolean {
-        return this.soundEnabled;
-    }
-
-    public setEnabled(enabled: boolean): void {
-        this.soundEnabled = enabled;
-        if (typeof window !== 'undefined') {
-            localStorage.setItem('presync:sound_enabled', String(enabled));
-        }
-    }
-
-    public toggle(): boolean {
-        this.setEnabled(!this.soundEnabled);
-        return this.soundEnabled;
-    }
-
     /**
      * Crisp positive chime: 880Hz (A5) -> 1320Hz (E6) sine wave
      */
     public playSuccess(): void {
-        if (!this.soundEnabled) return;
         const ctx = this.getContext();
         if (!ctx) return;
 
@@ -79,7 +54,6 @@ class SoundEffects {
      * Negative low warning buzz: 220Hz -> 160Hz sawtooth
      */
     public playError(): void {
-        if (!this.soundEnabled) return;
         const ctx = this.getContext();
         if (!ctx) return;
 

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useTableState } from '@/stores/table-store';
 
 export interface AdminClassRow {
     id: string;
@@ -125,8 +126,8 @@ export function OperationsClient({
     const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
     const [activeTab, setActiveTab] = useState<'classes' | 'attendances' | 'cash'>('classes');
-    const [search, setSearch] = useState('');
-    const [page, setPage] = useState(1);
+    const [search, setSearch] = useTableState<string>('operations.search', '');
+    const [page, setPage] = useTableState<number>('operations.page', 1);
     const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState>(null);
 
     const handleTabChange = (val: string) => {

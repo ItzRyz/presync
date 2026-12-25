@@ -30,14 +30,7 @@ export default async function ProfilePage() {
 
             <div className="grid items-start gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                    <ProfileClient
-                        fullName={user.fullName}
-                        email={user.email}
-                        barcodeId={user.barcodeId}
-                        batch={user.batch}
-                        divisionName={user.division?.name ?? null}
-                        roles={user.roles}
-                    />
+                    <ProfileClient />
                 </div>
 
                 <div className="grid gap-6 lg:col-span-5">

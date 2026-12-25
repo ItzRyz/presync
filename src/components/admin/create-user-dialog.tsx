@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, useMutate } from '@/lib/api-client';
+import { PasswordLink } from '@/components/admin/password-link';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -41,7 +42,7 @@ export function CreateUserDialog({
     const [open, setOpen] = useState(false);
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    const [link, setLink] = useState('');
     const [batch, setBatch] = useState(batches[0]?.code ?? '01');
     const [barcodeId, setBarcodeId] = useState('');
     const [divisionId, setDivisionId] = useState<string>('');
@@ -70,7 +71,6 @@ export function CreateUserDialog({
             const res = await mutate(api.admin.users.$post({ json: {
                 fullName,
                 email,
-                password,
                 batch,
                 barcodeId: barcodeId.trim() || undefined,
                 divisionId: divisionId || null,
@@ -81,12 +81,11 @@ export function CreateUserDialog({
                 toast.success(res.message);
                 setFullName('');
                 setEmail('');
-                setPassword('');
                 setBatch('01');
                 setBarcodeId('');
                 setDivisionId('');
                 setSelectedRoleCodes(['MEMBER']);
-                setOpen(false);
+                setLink(('link' in res && res.link) || '');
             } else {
                 toast.error(res.message);
             }
@@ -94,55 +93,98 @@ export function CreateUserDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) setLink('');
+            }}
+        >
             <DialogTrigger render={<Button />}>
                 <UserPlus className="size-4" />
                 Tambah Pengguna
             </DialogTrigger>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Tambah Pengguna Baru</DialogTitle>
+                    <DialogTitle>{link ? 'Akun Dibuat' : 'Tambah Pengguna Baru'}</DialogTitle>
                     <DialogDescription>
-                        Akun akan dibuat langsung dengan barcode ID otomatis.
+                        {link
+                            ? 'Anggota membuat password sendiri lewat link ini. Berlaku 7 hari, sekali pakai.'
+                            : 'ID anggota dibuat otomatis. Anggota membuat password sendiri lewat link undangan.'}
                     </DialogDescription>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="grid gap-3 py-2">
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="create-fullname">Nama Lengkap</Label>
-                        <Input
-                            id="create-fullname"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            required
-                            placeholder="Contoh: Budi Santoso"
-                        />
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="create-email">Email</Label>
-                        <Input
-                            id="create-email"
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            required
-                            placeholder="budi@example.com"
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
+                {link ? (
+                    <PasswordLink link={link} />
+                ) : (
+                    <form onSubmit={handleSubmit} className="grid gap-3 py-2">
                         <div className="grid gap-1.5">
-                            <Label>Batch</Label>
+                            <Label htmlFor="create-fullname">Nama Lengkap</Label>
+                            <Input
+                                id="create-fullname"
+                                value={fullName}
+                                onChange={(e) => setFullName(e.target.value)}
+                                required
+                                placeholder="Contoh: Budi Santoso"
+                            />
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="create-email">Email</Label>
+                            <Input
+                                id="create-email"
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                required
+                                placeholder="budi@example.com"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="grid gap-1.5">
+                                <Label>Batch</Label>
+                                <Select
+                                    value={batch}
+                                    onValueChange={(val) => setBatch(val as string)}
+                                    items={batchItems}
+                                >
+                                    <SelectTrigger className="w-full font-mono">
+                                        <SelectValue placeholder="Pilih batch" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {batchItems.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="create-barcode">ID ISC (Opsional)</Label>
+                                <Input
+                                    id="create-barcode"
+                                    value={barcodeId}
+                                    onChange={(e) => setBarcodeId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                                    maxLength={32}
+                                    placeholder="Auto (ISC...)"
+                                    className="font-mono"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-1.5">
+                            <Label>Divisi</Label>
                             <Select
-                                value={batch}
-                                onValueChange={(val) => setBatch(val as string)}
-                                items={batchItems}
+                                value={divisionId}
+                                onValueChange={(val) => setDivisionId(val as string)}
+                                items={divisionItems}
                             >
-                                <SelectTrigger className="w-full font-mono">
-                                    <SelectValue placeholder="Pilih batch" />
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Pilih divisi" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {batchItems.map((item) => (
+                                    {divisionItems.map((item) => (
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}
                                         </SelectItem>
@@ -150,81 +192,37 @@ export function CreateUserDialog({
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="create-barcode">ID ISC (Opsional)</Label>
-                            <Input
-                                id="create-barcode"
-                                value={barcodeId}
-                                onChange={(e) => setBarcodeId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                                maxLength={32}
-                                placeholder="Auto (ISC...)"
-                                className="font-mono"
-                            />
+
+                        <div className="grid gap-1.5 pt-1">
+                            <Label>Role Akses (Pilih Minimal 1)</Label>
+                            <div className="grid grid-cols-2 gap-2">
+                                {roles.map((r) => {
+                                    const checked = selectedRoleCodes.includes(r.code);
+                                    return (
+                                        <label
+                                            key={r.code}
+                                            className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-xs hover:bg-muted/40"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={() => toggleRole(r.code)}
+                                                className="size-3.5"
+                                            />
+                                            <span className="font-mono">{r.name}</span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="create-password">Password Awal</Label>
-                        <Input
-                            id="create-password"
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                            minLength={6}
-                            placeholder="Minimal 6 karakter"
-                        />
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label>Divisi</Label>
-                        <Select
-                            value={divisionId}
-                            onValueChange={(val) => setDivisionId(val as string)}
-                            items={divisionItems}
-                        >
-                            <SelectTrigger className="w-full">
-                                <SelectValue placeholder="Pilih divisi" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {divisionItems.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-
-                    <div className="grid gap-1.5 pt-1">
-                        <Label>Role Akses (Pilih Minimal 1)</Label>
-                        <div className="grid grid-cols-2 gap-2">
-                            {roles.map((r) => {
-                                const checked = selectedRoleCodes.includes(r.code);
-                                return (
-                                    <label
-                                        key={r.code}
-                                        className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-xs hover:bg-muted/40"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={checked}
-                                            onChange={() => toggleRole(r.code)}
-                                            className="size-3.5"
-                                        />
-                                        <span className="font-mono">{r.name}</span>
-                                    </label>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <DialogFooter className="pt-2">
-                        <Button type="submit" disabled={isPending || selectedRoleCodes.length === 0}>
-                            {isPending ? 'Menyimpan...' : 'Simpan Pengguna'}
-                        </Button>
-                    </DialogFooter>
-                </form>
+                        <DialogFooter className="pt-2">
+                            <Button type="submit" disabled={isPending || selectedRoleCodes.length === 0}>
+                                {isPending ? 'Menyimpan...' : 'Simpan Pengguna'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                )}
             </DialogContent>
         </Dialog>
     );

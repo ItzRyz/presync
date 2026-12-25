@@ -33,3 +33,23 @@ export const changeOwnPasswordSchema = z
 
 export type UpdateOwnProfileInput = z.infer<typeof updateOwnProfileSchema>;
 export type ChangeOwnPasswordInput = z.infer<typeof changeOwnPasswordSchema>;
+
+export const forgotPasswordSchema = z.object({
+    email: z.email({ message: 'Format email tidak valid' }),
+});
+
+export const setPasswordSchema = z
+    .object({
+        token: z.string().min(1, { message: 'Link tidak lengkap. Buka lagi link dari pengurus.' }),
+        newPassword: z
+            .string()
+            .min(6, { message: 'Password minimal 6 karakter' })
+            .max(128, { message: 'Password maksimal 128 karakter' }),
+        confirmPassword: z.string(),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+        message: 'Konfirmasi password tidak cocok',
+        path: ['confirmPassword'],
+    });
+
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;

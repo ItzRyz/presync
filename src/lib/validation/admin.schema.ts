@@ -21,7 +21,6 @@ export const optionalBarcodeIdSchema = z
 export const createUserAdminSchema = z.object({
     fullName: z.string().min(3, { message: 'Nama lengkap minimal 3 karakter' }),
     email: z.string().email({ message: 'Format email tidak valid' }),
-    password: z.string().min(6, { message: 'Password minimal 6 karakter' }),
     batch: batchSchema,
     barcodeId: optionalBarcodeIdSchema,
     divisionId: z.string().uuid({ message: 'Divisi wajib dipilih' }).nullable().optional(),
@@ -185,10 +184,6 @@ export const codeExportSchema = z.object({
     format: z.enum(['png', 'svg', 'pdf']),
     count: z.number().int().positive(),
     targetMode: z.enum(['selected', 'filtered']),
-});
-
-export const adminPasswordSchema = z.object({
-    newPassword: z.string().min(6, { message: 'Password baru minimal 6 karakter.' }),
 });
 
 export type CreateMenuInput = z.infer<typeof createMenuSchema>;

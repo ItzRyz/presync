@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 import {
     clearLoginAttempts,
     LOGIN_WINDOW_MINUTES,
-    registerLoginAttempt,
+    registerAttempt,
 } from '@/lib/login-throttle';
 import type { LoginInput } from '@/lib/validation/auth.schema';
 import type { ActionResponse } from './types';
@@ -14,7 +14,7 @@ export async function login(
     requestHeaders: Headers
 ): Promise<{ result: ActionResponse; headers?: Headers }> {
     const email = input.email.toLowerCase();
-    if (!(await registerLoginAttempt(email))) {
+    if (!(await registerAttempt(email))) {
         const message = `Terlalu banyak percobaan. Coba lagi dalam ${LOGIN_WINDOW_MINUTES} menit.`;
         return { result: { success: false, message } };
     }

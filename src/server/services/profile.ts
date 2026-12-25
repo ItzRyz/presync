@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { users } from '@/lib/db/schema';
 import { auth } from '@/lib/auth';
 import { recordAuditLog } from '@/lib/audit';
+import { notifyPasswordChanged } from './password-links';
 import type { ActionResponse, Actor } from './types';
 
 export async function updateOwnProfile(
@@ -63,5 +64,6 @@ export async function changeOwnPassword(
         summary: `Mengubah password akun (${user.email})`,
     });
 
+    notifyPasswordChanged(user);
     return { result: { success: true, message: 'Password akun berhasil diperbarui.' }, headers };
 }

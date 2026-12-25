@@ -30,7 +30,13 @@ export const auth = betterAuth({
         },
     },
     // Akun hanya dibuat admin, lihat createAccount di lib/accounts.ts.
-    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 6 },
+    // Link password dibuat di server/services/password-links.ts.
+    emailAndPassword: {
+        enabled: true,
+        disableSignUp: true,
+        minPasswordLength: 6,
+        revokeSessionsOnPasswordReset: true,
+    },
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     databaseHooks: {
         session: {

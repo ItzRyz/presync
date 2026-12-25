@@ -40,6 +40,7 @@ export type AdminUserRow = {
     barcodeId: string;
     batch: string;
     isActive: boolean;
+    hasPassword: boolean;
     divisionId: string | null;
     division: { id: string; code: string; name: string } | null;
     userRoles: {
@@ -429,6 +430,11 @@ export function UsersTableClient({
                                             <Badge variant={u.isActive ? 'default' : 'outline'}>
                                                 {u.isActive ? 'Aktif' : 'Nonaktif'}
                                             </Badge>
+                                            {u.isActive && !u.hasPassword && (
+                                                <span className="mt-1 block text-[11px] text-muted-foreground">
+                                                    Belum buat password
+                                                </span>
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-wrap gap-1">
@@ -478,6 +484,7 @@ export function UsersTableClient({
                                                     fullName={u.fullName}
                                                     barcodeId={u.barcodeId}
                                                     isActive={u.isActive}
+                                                    hasPassword={u.hasPassword}
                                                     isSelf={u.id === currentUserId}
                                                 />
                                                 <DeleteUserDialog

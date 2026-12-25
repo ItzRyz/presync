@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { getFinanceDuesWorkspaceData } from '@/lib/db/queries';
 import { requireMenuAccess } from '@/lib/rbac';
 import { DuesWorkspaceClient } from '@/components/finance/dues-workspace-client';
+import { isEmailEnabled } from '@/lib/email';
 
 export const instant = false;
 
@@ -25,6 +26,7 @@ export default async function FinanceDuesPage() {
             members={data.members}
             recentTransactions={data.recentTransactions}
             currentMonthLabel={currentMonthLabel}
+            canEmailReceipts={isEmailEnabled()}
         />
     );
 }

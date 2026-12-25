@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { KeyRound, Power } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, useMutate } from '@/lib/api-client';
+import { PasswordLink } from '@/components/admin/password-link';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -14,8 +15,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 export function UserStatusActions({
     userId,
@@ -23,16 +22,18 @@ export function UserStatusActions({
     barcodeId,
     isActive,
     isSelf,
+    hasPassword,
 }: {
     userId: string;
     fullName: string;
     barcodeId: string;
     isActive: boolean;
     isSelf: boolean;
+    hasPassword: boolean;
 }) {
     const mutate = useMutate();
     const [resetOpen, setResetOpen] = useState(false);
-    const [newPassword, setNewPassword] = useState('');
+    const [link, setLink] = useState('');
     const [isPending, startTransition] = useTransition();
 
     function handleToggleActive() {
@@ -46,14 +47,14 @@ export function UserStatusActions({
         });
     }
 
-    function handleResetPassword(e: React.FormEvent<HTMLFormElement>) {
-        e.preventDefault();
+    function handleCreateLink() {
         startTransition(async () => {
-            const res = await mutate(api.admin.users[':id'].password.$post({ param: { id: userId }, json: { newPassword } }));
+            const res = await mutate(
+                api.admin.users[':id']['password-link'].$post({ param: { id: userId } })
+            );
             if (res.success) {
                 toast.success(res.message);
-                setNewPassword('');
-                setResetOpen(false);
+                setLink(('link' in res && res.link) || '');
             } else {
                 toast.error(res.message);
             }
@@ -79,37 +80,38 @@ export function UserStatusActions({
                 {isActive ? 'Nonaktifkan' : 'Aktifkan'}
             </Button>
 
-            <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-                <DialogTrigger render={<Button variant="outline" size="sm" />}>
+            <Dialog
+                open={resetOpen}
+                onOpenChange={(next) => {
+                    setResetOpen(next);
+                    if (!next) setLink('');
+                }}
+            >
+                <DialogTrigger render={<Button variant="outline" size="sm" disabled={!isActive} />}>
                     <KeyRound className="size-3.5" />
-                    Reset Password
+                    {hasPassword ? 'Reset Password' : 'Kirim Ulang Undangan'}
                 </DialogTrigger>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Reset Password: {fullName}</DialogTitle>
+                        <DialogTitle>
+                            {hasPassword ? 'Reset Password' : 'Undangan'}: {fullName}
+                        </DialogTitle>
                         <DialogDescription>
-                            Kode Anggota: <span className="font-mono font-medium">{barcodeId}</span>. Gunakan fitur ini jika anggota lupa password atau lupa kode anggotanya.
+                            {hasPassword
+                                ? 'Buat link agar anggota mengganti password sendiri. Berlaku 1 jam, sekali pakai. Password lama tetap berlaku sampai diganti.'
+                                : 'Anggota ini belum membuat password. Link baru berlaku 7 hari, dan link sebelumnya hangus.'}{' '}
+                            ID anggota: <span className="font-mono font-medium">{barcodeId}</span>.
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleResetPassword} className="grid gap-3">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor={`new-pwd-${userId}`}>Password Baru</Label>
-                            <Input
-                                id={`new-pwd-${userId}`}
-                                type="password"
-                                minLength={6}
-                                required
-                                placeholder="Minimal 6 karakter"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                            />
-                        </div>
+                    {link ? (
+                        <PasswordLink link={link} />
+                    ) : (
                         <DialogFooter>
-                            <Button type="submit" disabled={isPending || newPassword.length < 6}>
-                                {isPending ? 'Memproses...' : 'Simpan Password Baru'}
+                            <Button type="button" onClick={handleCreateLink} disabled={isPending}>
+                                {isPending ? 'Memproses...' : 'Buat Link'}
                             </Button>
                         </DialogFooter>
-                    </form>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>

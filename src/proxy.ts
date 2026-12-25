@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@/lib/auth';
 
-const PUBLIC_ROUTES = ['/login'];
+const PUBLIC_ROUTES = ['/login', '/forgot-password', '/reset-password'];
 
 export async function proxy(request: NextRequest) {
     // Sesi dicek ke database, bukan hanya cookie: sebagian halaman mengandalkan proxy ini.
@@ -18,7 +18,7 @@ export async function proxy(request: NextRequest) {
     let response = NextResponse.next({ request });
     if (!isAuthenticated && !isPublicRoute) {
         response = NextResponse.redirect(new URL('/login', request.url));
-    } else if (isAuthenticated && isPublicRoute) {
+    } else if (isAuthenticated && isPublicRoute && !pathname.startsWith('/reset-password')) {
         response = NextResponse.redirect(new URL('/dashboard', request.url));
     }
 

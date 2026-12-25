@@ -45,6 +45,7 @@ interface DuesWorkspaceClientProps {
     members: MemberDuesStatusRow[];
     recentTransactions: RecentDuesTransactionRow[];
     currentMonthLabel: string;
+    canEmailReceipts: boolean;
 }
 
 const PRESET_AMOUNTS = [5000, 10000, 15000, 20000, 50000];
@@ -74,9 +75,12 @@ export function DuesWorkspaceClient({
     members,
     recentTransactions,
     currentMonthLabel,
+    canEmailReceipts,
 }: DuesWorkspaceClientProps) {
     const mutate = useMutate();
     const [isPending, startTransition] = useTransition();
+    const [sendReceipt, setSendReceipt] = useState(false);
+    const [sendBatchReceipts, setSendBatchReceipts] = useState(false);
 
     // Left Form State
     const [txType, setTxType] = useState<'IN' | 'OUT'>('IN');
@@ -162,6 +166,7 @@ export function DuesWorkspaceClient({
                         memberId: txType === 'IN' ? memberId : '',
                         amount: parsedAmount,
                         description,
+                        sendReceipt,
                     },
                 })
             );
@@ -230,6 +235,7 @@ export function DuesWorkspaceClient({
                 category: CASH_CATEGORIES.IN[0],
                 amount: batchAmount,
                 description: batchDesc,
+                sendReceipt: sendBatchReceipts,
             } }));
             if (res.success) {
                 toast.success(res.message);
@@ -500,6 +506,18 @@ export function DuesWorkspaceClient({
                             )}
                         </div>
 
+                        {canEmailReceipts && txType === 'IN' && memberId && (
+                            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <input
+                                    type="checkbox"
+                                    checked={sendReceipt}
+                                    onChange={(e) => setSendReceipt(e.target.checked)}
+                                    className="size-4 accent-primary"
+                                />
+                                Kirim bukti lewat email
+                            </label>
+                        )}
+
                         <Button
                             type="submit"
                             disabled={isPending || isInsufficientBalance}
@@ -636,6 +654,17 @@ export function DuesWorkspaceClient({
                                                 placeholder="Keterangan batch"
                                                 aria-label="Keterangan batch"
                                             />
+                                            {canEmailReceipts && (
+                                                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={sendBatchReceipts}
+                                                        onChange={(e) => setSendBatchReceipts(e.target.checked)}
+                                                        className="size-4 accent-primary"
+                                                    />
+                                                    Kirim bukti lewat email
+                                                </label>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <Button

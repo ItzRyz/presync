@@ -42,6 +42,10 @@ const serverSchema = z.object({
 
     BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET minimal 32 karakter"),
 
+    // Email aktif hanya jika keduanya diisi.
+    RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
+
     CRON_SECRET: z.preprocess(
         emptyToUndefined,
         z.string().min(32, "CRON_SECRET must be at least 32 characters").optional()
@@ -73,6 +77,9 @@ const serverEnv = serverSchema.safeParse({
     DATABASE_POOL_MAX: process.env.DATABASE_POOL_MAX,
 
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
 
     CRON_SECRET:
         process.env.CRON_SECRET,

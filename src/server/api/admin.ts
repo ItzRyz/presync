@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import * as schemas from '@/lib/validation/admin.schema';
 import * as operations from '@/server/services/operations';
+import { createPasswordLinkByAdmin } from '@/server/services/password-links';
 import * as permissions from '@/server/services/permissions';
 import * as semesters from '@/server/services/semesters';
 import { updateUserRoles } from '@/server/services/user-roles';
@@ -53,14 +54,8 @@ const userRoutes = new Hono<ApiEnv>()
             )
         )
     )
-    .post('/:id/password', idParam, validate('json', schemas.adminPasswordSchema), async (c) =>
-        c.json(
-            await users.adminResetUserPassword(
-                c.var.user,
-                c.req.valid('param').id,
-                c.req.valid('json').newPassword
-            )
-        )
+    .post('/:id/password-link', idParam, async (c) =>
+        c.json(await createPasswordLinkByAdmin(c.var.user, c.req.valid('param').id))
     );
 
 const roleRoutes = new Hono<ApiEnv>()

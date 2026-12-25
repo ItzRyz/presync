@@ -1,7 +1,8 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import { db } from "../client";
 import {
+    authAccounts,
     divisions,
     roles,
     userRoles,
@@ -27,6 +28,7 @@ export async function listAllUsersWithRoles() {
             batch: users.batch,
             isActive: users.isActive,
             createdAt: users.createdAt,
+            hasPassword: sql<boolean>`${authAccounts.password} is not null`,
             divisionId: divisions.id,
             divisionCode: divisions.code,
             divisionName: divisions.name,
@@ -36,6 +38,7 @@ export async function listAllUsersWithRoles() {
             roleDescription: roles.description,
         })
         .from(users)
+        .leftJoin(authAccounts, eq(authAccounts.userId, users.id))
         .leftJoin(divisions, eq(users.divisionId, divisions.id))
         .leftJoin(userRoles, eq(users.id, userRoles.userId))
         .leftJoin(roles, eq(userRoles.roleId, roles.id))
@@ -51,6 +54,7 @@ export async function listAllUsersWithRoles() {
             batch: string;
             isActive: boolean;
             createdAt: Date;
+            hasPassword: boolean;
             divisionId: string | null;
             division: { id: string; code: string; name: string } | null;
             userRoles: {
@@ -71,6 +75,7 @@ export async function listAllUsersWithRoles() {
                 batch: r.batch,
                 isActive: r.isActive,
                 createdAt: r.createdAt,
+                hasPassword: r.hasPassword,
                 divisionId: r.divisionId,
                 division: r.divisionId
                     ? {

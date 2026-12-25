@@ -1,13 +1,14 @@
 import { UserError } from '@/lib/errors';
 import { hashPassword } from 'better-auth/crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { DbTransaction } from '@/lib/db/cash-ledger';
-import { authAccounts, authSessions, userRoles, users } from '@/lib/db/schema';
+import { authAccounts, userRoles, users } from '@/lib/db/schema';
 
 export interface NewAccount {
     email: string;
     fullName: string;
-    password: string;
+    /** Kosong berarti akun belum aktif sampai pemiliknya membuat password lewat link undangan. */
+    password?: string;
     batch?: string;
     batchId?: string | null;
     divisionId?: string | null;
@@ -37,7 +38,7 @@ async function generateUniqueBarcodeId(tx: DbTransaction, prefix: string): Promi
 
 /** Membuat profil, password, dan role sekaligus; batal semua jika satu gagal. */
 export async function createAccount(tx: DbTransaction, account: NewAccount): Promise<string> {
-    const password = await hashPassword(account.password);
+    const password = account.password ? await hashPassword(account.password) : null;
     const barcodeId =
         account.barcodeId || (await generateUniqueBarcodeId(tx, account.divisionPrefix ?? '01'));
 
@@ -64,15 +65,4 @@ export async function createAccount(tx: DbTransaction, account: NewAccount): Pro
             .onConflictDoNothing();
     }
     return user.id;
-}
-
-/** Mengganti password dan mengeluarkan akun dari semua perangkat. */
-export async function setAccountPassword(tx: DbTransaction, userId: string, newPassword: string) {
-    const updated = await tx
-        .update(authAccounts)
-        .set({ password: await hashPassword(newPassword), updatedAt: new Date() })
-        .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, 'credential')))
-        .returning({ id: authAccounts.id });
-    if (updated.length === 0) throw new UserError('Akun login pengguna tidak ditemukan.');
-    await tx.delete(authSessions).where(eq(authSessions.userId, userId));
 }

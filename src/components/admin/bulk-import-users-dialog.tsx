@@ -32,7 +32,6 @@ export function BulkImportUsersDialog() {
                     'ID ISC': 'ISC2601009',
                     'Nama Lengkap': 'Ahmad Fauzi',
                     'Email': 'ahmad.fauzi@example.com',
-                    'Password': 'Password123!',
                     'Batch': '03',
                     'Divisi': 'WEB_DEV',
                     'Role': 'MEMBER',
@@ -41,7 +40,6 @@ export function BulkImportUsersDialog() {
                     'ID ISC': '',
                     'Nama Lengkap': 'Siti Nurhaliza',
                     'Email': 'siti.nur@example.com',
-                    'Password': 'Password123!',
                     'Batch': '3.5',
                     'Divisi': 'UI_UX',
                     'Role': 'MEMBER, CLASS_MANAGER',
@@ -50,7 +48,6 @@ export function BulkImportUsersDialog() {
                     'ID ISC': 'ISC2603011',
                     'Nama Lengkap': 'Budi Wicaksono',
                     'Email': 'budi.wicak@example.com',
-                    'Password': 'Password123!',
                     'Batch': '03-ICC',
                     'Divisi': 'ML',
                     'Role': 'MEMBER',
@@ -61,6 +58,21 @@ export function BulkImportUsersDialog() {
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Template Anggota');
             XLSX.writeFile(wb, 'template_import_pengguna_isc.xlsx');
+        });
+    }
+
+    function handleDownloadInvites(invites: BulkImportResult['invites']) {
+        import('xlsx').then((XLSX) => {
+            const sheet = XLSX.utils.json_to_sheet(
+                invites.map((user) => ({
+                    'Nama Lengkap': user.fullName,
+                    Email: user.email,
+                    'Link Undangan (berlaku 7 hari)': user.link,
+                }))
+            );
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, sheet, 'Undangan');
+            XLSX.writeFile(workbook, 'undangan-anggota-isc.xlsx');
         });
     }
 
@@ -82,9 +94,6 @@ export function BulkImportUsersDialog() {
                 toast.success(res.message);
                 setFile(null);
                 if (fileInputRef.current) fileInputRef.current.value = '';
-                if (!data || data.failedCount === 0) {
-                    setOpen(false);
-                }
             } else {
                 toast.error(res.message);
             }
@@ -107,7 +116,7 @@ export function BulkImportUsersDialog() {
                 <DialogHeader>
                     <DialogTitle>Import Pengguna Massal via Excel</DialogTitle>
                     <DialogDescription>
-                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Password (wajib, minimal 6 karakter), Batch (contoh: 03, 3.5, 03-ICC), Divisi, dan Role.
+                        Unggah file spreadsheet (.xlsx / .xls) dengan kolom ID ISC (opsional, otomatis jika kosong), Nama Lengkap, Email, Batch (contoh: 03, 3.5, 03-ICC), Divisi, dan Role. Setiap anggota membuat password sendiri lewat link undangan.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -163,6 +172,24 @@ export function BulkImportUsersDialog() {
                                     </span>
                                 )}
                             </div>
+                            {result.invites.length > 0 && (
+                                <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
+                                    <p className="text-muted-foreground">
+                                        Undangan terkirim lewat email: {result.emailedCount} dari{' '}
+                                        {result.invites.length}. Daftar link hanya bisa diunduh sekarang dan bersifat
+                                        rahasia.
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        className="shrink-0"
+                                        onClick={() => handleDownloadInvites(result.invites)}
+                                    >
+                                        <Download className="size-3.5" />
+                                        Unduh Link
+                                    </Button>
+                                </div>
+                            )}
                             {result.errors.length > 0 && (
                                 <div className="space-y-1 pt-1 border-t border-border">
                                     <p className="font-semibold text-muted-foreground">Rincian Baris Gagal:</p>

@@ -1,4 +1,7 @@
+import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { users } from '@/lib/db/schema';
+import { sendEmails } from '@/lib/email';
 import { appendCashEntries } from '@/lib/db/cash-ledger';
 import { recordAuditLog } from '@/lib/audit';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
@@ -6,9 +9,38 @@ import type { RecordBatchDuesInput, RecordCashTransactionInput } from '@/lib/val
 import type { ActionResponse, Actor } from './types';
 
 
+/** Mengirim bukti bayar setelah transaksi tersimpan, lalu melaporkan hasilnya untuk bendahara. */
+async function sendReceipts(
+    memberIds: string[],
+    payment: { category: string; amount: number; description: string }
+): Promise<string> {
+    const members = await db
+        .select({ fullName: users.fullName, email: users.email })
+        .from(users)
+        .where(inArray(users.id, memberIds));
+    const date = new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'long',
+        timeZone: 'Asia/Jakarta',
+    }).format(new Date());
+    const sent = await sendEmails(
+        members.map((member) => ({
+            to: member.email,
+            subject: 'Bukti pembayaran kas ISC',
+            paragraphs: [
+                `Halo ${member.fullName},`,
+                `Pembayaran Anda sebesar Rp ${payment.amount.toLocaleString('id-ID')} sudah dicatat pada ${date}.`,
+                `Kategori: ${payment.category}. Keterangan: ${payment.description}.`,
+            ],
+        }))
+    );
+    return sent === members.length
+        ? ` Bukti dikirim ke ${sent} anggota.`
+        : ` Bukti hanya terkirim ke ${sent} dari ${members.length} anggota.`;
+}
+
 export async function recordCashTransaction(
     operator: Actor,
-    { type, memberId, category, amount, description }: RecordCashTransactionInput
+    { type, memberId, category, amount, description, sendReceipt }: RecordCashTransactionInput
 ): Promise<ActionResponse> {
     const activeSemester = await getActiveSemester();
 
@@ -45,11 +77,16 @@ export async function recordCashTransaction(
         },
     });
 
+    const receipt =
+        sendReceipt && type === 'IN' && memberId
+            ? await sendReceipts([memberId], { category, amount, description })
+            : '';
+
     return {
         success: true,
         message:
             type === 'IN'
-                ? `Pemasukan Rp ${amount.toLocaleString('id-ID')} berhasil dicatat.`
+                ? `Pemasukan Rp ${amount.toLocaleString('id-ID')} berhasil dicatat.${receipt}`
                 : `Pengeluaran Rp ${amount.toLocaleString('id-ID')} berhasil dicatat.`,
     };
 }
@@ -94,8 +131,12 @@ export async function recordBatchDues(
         },
     });
 
+    const receipt = input.sendReceipt
+        ? await sendReceipts(uniqueMemberIds, { category, amount: input.amount, description })
+        : '';
+
     return {
         success: true,
-        message: `Berhasil mencatat ${uniqueMemberIds.length} iuran anggota (Total +Rp ${totalAmount.toLocaleString('id-ID')}).`,
+        message: `Berhasil mencatat ${uniqueMemberIds.length} iuran anggota (Total +Rp ${totalAmount.toLocaleString('id-ID')}).${receipt}`,
     };
 }

@@ -2,10 +2,13 @@ import { Hono, type Context } from 'hono';
 import { auth } from '@/lib/auth';
 import {
     changeOwnPasswordSchema,
+    forgotPasswordSchema,
     loginSchema,
+    setPasswordSchema,
     updateOwnProfileSchema,
 } from '@/lib/validation/auth.schema';
 import { login } from '@/server/services/auth';
+import { requestPasswordReset, setPasswordWithToken } from '@/server/services/password-links';
 import { changeOwnPassword, updateOwnProfile } from '@/server/services/profile';
 import { validate, type ApiEnv } from './context';
 
@@ -20,6 +23,12 @@ export const authRoutes = new Hono<ApiEnv>()
         withCookies(c, headers);
         return c.json(result);
     })
+    .post('/forgot-password', validate('json', forgotPasswordSchema), async (c) =>
+        c.json(await requestPasswordReset(c.req.valid('json').email))
+    )
+    .post('/reset-password', validate('json', setPasswordSchema), async (c) =>
+        c.json(await setPasswordWithToken(c.req.valid('json')))
+    )
     .post('/logout', async (c) => {
         const { headers } = await auth.api.signOut({
             headers: c.req.raw.headers,

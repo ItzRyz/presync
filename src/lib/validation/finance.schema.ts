@@ -7,6 +7,8 @@ export const CASH_CATEGORIES = {
     OUT: ['Konsumsi Kelas', 'Perlengkapan & Alat', 'Operasional Acara', 'Pengeluaran Lainnya'],
 } as const;
 
+const sendReceiptSchema = z.boolean().default(false);
+
 export const recordCashTransactionSchema = z
     .object({
         type: z.enum(CASH_FLOW_TYPES, { message: 'Pilih jenis transaksi (IN / OUT)' }),
@@ -22,6 +24,7 @@ export const recordCashTransactionSchema = z
             .positive({ message: 'Nominal harus lebih dari Rp 0' })
             .max(1_000_000_000, { message: 'Nominal melebihi batas maksimum' }),
         description: z.string().trim().min(3, { message: 'Keterangan minimal 3 karakter' }).max(500),
+        sendReceipt: sendReceiptSchema,
     });
 
 export type RecordCashTransactionInput = z.infer<typeof recordCashTransactionSchema>;
@@ -38,8 +41,7 @@ export const recordBatchDuesSchema = z.object({
         .positive({ message: 'Nominal iuran harus bilangan bulat positif.' })
         .max(1_000_000_000, { message: 'Nominal melebihi batas maksimum' }),
     description: z.string().trim().min(3, { message: 'Keterangan transaksi minimal 3 karakter.' }).max(500),
+    sendReceipt: sendReceiptSchema,
 });
 
 export type RecordBatchDuesInput = z.infer<typeof recordBatchDuesSchema>;
-/** Isi form sebelum divalidasi server. */
-export type CashTransactionFormValues = z.input<typeof recordCashTransactionSchema>;

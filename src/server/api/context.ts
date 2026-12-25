@@ -9,7 +9,11 @@ import type { Actor } from '@/server/services/types';
 export type ApiEnv = { Variables: { user: Actor } };
 
 /** Rute yang boleh dipanggil tanpa login. Semua rute lain otomatis wajib login. */
-export const PUBLIC_PATHS = ['/api/auth/login'];
+export const PUBLIC_PATHS = [
+    '/api/auth/login',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
+];
 
 /** Menolak permintaan dari situs lain (CSRF). Server action melakukannya otomatis, API tidak. */
 export const requireSameOrigin = createMiddleware(async (c, next) => {

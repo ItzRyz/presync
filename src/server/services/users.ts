@@ -1,7 +1,8 @@
 import { count, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { authSessions, batches, divisions, roles, userRoles, users } from '@/lib/db/schema';
-import { createAccount, setAccountPassword } from '@/lib/accounts';
+import { createAccount } from '@/lib/accounts';
+import { sendEmails } from '@/lib/email';
 import { recordAuditLog } from '@/lib/audit';
 import { CACHE_KEYS, invalidateCache } from '@/lib/cache/redis';
 import type {
@@ -11,12 +12,13 @@ import type {
     UpdateRoleInput,
     UpdateUserAdminInput,
 } from '@/lib/validation/admin.schema';
+import { createPasswordLink, passwordLinkEmail } from './password-links';
 import type { ActionResponse, Actor } from './types';
 
 export async function createUserAdmin(
     actor: Actor,
     input: CreateUserAdminInput
-): Promise<ActionResponse> {
+): Promise<ActionResponse & { link?: string }> {
     const existingEmail = await db
         .select({ id: users.id })
         .from(users)
@@ -50,7 +52,7 @@ export async function createUserAdmin(
         if (div.length > 0) prefix = div[0].prefixCode;
     }
 
-    await db.transaction(async (tx) => {
+    const userId = await db.transaction(async (tx) => {
         const [matchedBatch] = await tx
             .select({ id: batches.id })
             .from(batches)
@@ -61,10 +63,9 @@ export async function createUserAdmin(
             .from(roles)
             .where(inArray(roles.code, input.roleCodes));
 
-        await createAccount(tx, {
+        return createAccount(tx, {
             email: input.email,
             fullName: input.fullName,
-            password: input.password,
             batch: input.batch,
             batchId: matchedBatch?.id,
             divisionId: input.divisionId,
@@ -89,7 +90,13 @@ export async function createUserAdmin(
         },
     });
 
-    return { success: true, message: `Pengguna ${input.fullName} berhasil dibuat.` };
+    const link = await createPasswordLink(userId, 'invite');
+    const sent = await sendEmails([passwordLinkEmail('invite', input, link)]);
+    return {
+        success: true,
+        message: `Akun ${input.fullName} dibuat. ${sent ? `Undangan dikirim ke ${input.email}.` : 'Salin link undangan dan kirim ke anggota.'}`,
+        link,
+    };
 }
 
 export async function updateUserAdmin(
@@ -260,38 +267,6 @@ export async function toggleUserActiveStatus(
     };
 }
 
-export async function adminResetUserPassword(
-    actor: Actor,
-    targetUserId: string,
-    newPassword: string
-): Promise<ActionResponse> {
-    const [existingUser] = await db
-        .select({ id: users.id, fullName: users.fullName })
-        .from(users)
-        .where(eq(users.id, targetUserId))
-        .limit(1);
-
-    if (!existingUser) {
-        return { success: false, message: 'Pengguna tidak ditemukan.' };
-    }
-
-    await db.transaction((tx) => setAccountPassword(tx, existingUser.id, newPassword));
-
-    await recordAuditLog({
-        actor: { id: actor.id, name: actor.fullName, email: actor.email },
-        module: 'AUTH',
-        action: 'RESET_PASSWORD',
-        entityType: 'user',
-        entityId: existingUser.id,
-        summary: `Admin mereset password ${existingUser.fullName}`,
-    });
-
-    return {
-        success: true,
-        message: `Password ${existingUser.fullName} berhasil direset.`,
-    };
-}
-
 // ==========================================
 // CRUD ROLES ACTIONS
 // ==========================================
@@ -418,6 +393,9 @@ export type BulkImportResult = {
     successCount: number;
     failedCount: number;
     errors: { row: number; email: string; reason: string }[];
+    /** Link undangan rahasia, hanya untuk admin yang mengimpor. */
+    invites: { fullName: string; email: string; link: string }[];
+    emailedCount: number;
 };
 
 export async function bulkImportUsers(
@@ -462,6 +440,7 @@ export async function bulkImportUsers(
 
     let successCount = 0;
     const errors: { row: number; email: string; reason: string }[] = [];
+    const invites: { fullName: string; email: string; link: string }[] = [];
     const seenBarcodes = new Set<string>();
 
     for (let i = 0; i < rawRows.length; i++) {
@@ -474,9 +453,6 @@ export async function bulkImportUsers(
         const email = String(
             row['Email'] ?? row['email'] ?? ''
         ).trim().toLowerCase();
-        const password = String(
-            row['Password'] ?? row['password'] ?? ''
-        ).trim();
         const batchRaw = String(
             row['Batch'] ?? row['batch'] ?? row['Angkatan'] ?? ''
         ).trim();
@@ -505,11 +481,6 @@ export async function bulkImportUsers(
 
         if (!email || !email.includes('@')) {
             errors.push({ row: rowNumber, email, reason: 'Format email tidak valid' });
-            continue;
-        }
-
-        if (password.length < 6) {
-            errors.push({ row: rowNumber, email, reason: 'Password wajib diisi, minimal 6 karakter' });
             continue;
         }
 
@@ -629,11 +600,10 @@ export async function bulkImportUsers(
         }
 
         try {
-            await db.transaction((tx) =>
+            const userId = await db.transaction((tx) =>
                 createAccount(tx, {
                     email,
                     fullName,
-                    password,
                     batch,
                     batchId: resolvedBatchId,
                     divisionId: divId,
@@ -643,6 +613,8 @@ export async function bulkImportUsers(
                 })
             );
             successCount++;
+            const link = await createPasswordLink(userId, 'invite');
+            invites.push({ fullName, email, link });
         } catch (dbErr) {
             errors.push({
                 row: rowNumber,
@@ -653,11 +625,16 @@ export async function bulkImportUsers(
     }
 
 
+    const emailedCount = await sendEmails(
+        invites.map((user) => passwordLinkEmail('invite', user, user.link))
+    );
     const summary: BulkImportResult = {
         total: rawRows.length,
         successCount,
         failedCount: errors.length,
         errors,
+        invites,
+        emailedCount,
     };
 
     if (successCount === 0) {

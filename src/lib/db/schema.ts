@@ -12,6 +12,7 @@ import {
   timestamp,
   pgEnum,
   pgSequence,
+  customType,
   jsonb,
   primaryKey,
   uniqueIndex,
@@ -140,6 +141,17 @@ export const users = pgTable(
     index('idx_users_batch').on(table.batch),
   ]
 );
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+// Dipisah dari users supaya daftar anggota tidak ikut memuat isi foto.
+export const memberPhotos = pgTable('member_photos', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  data: bytea('data').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
 
 // Nomor urut anggota pada barcode_id.
 export const memberBarcodeSeq = pgSequence('isc_member_barcode_seq', { startWith: 1 });

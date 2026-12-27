@@ -6,6 +6,7 @@ import { authRoutes, profileRoutes } from './auth';
 import { attendanceRoutes, classRoutes, sessionRoutes } from './classes';
 import { requireLogin, requireSameOrigin, type ApiEnv } from './context';
 import { financeRoutes } from './finance';
+import { memberRoutes } from './members';
 
 export const app = new Hono<ApiEnv>()
     .basePath('/api')
@@ -16,6 +17,7 @@ export const app = new Hono<ApiEnv>()
     .route('/classes', classRoutes)
     .route('/sessions', sessionRoutes)
     .route('/attendance', attendanceRoutes)
+    .route('/members', memberRoutes)
     .route('/finance', financeRoutes)
     .route('/admin', adminRoutes);
 

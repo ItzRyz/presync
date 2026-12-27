@@ -20,6 +20,8 @@ import { DeleteUserDialog } from '@/components/admin/delete-user-dialog';
 import { RoleManagerDialog } from '@/components/admin/role-manager-dialog';
 import { UserRoleDialog } from '@/components/admin/user-role-dialog';
 import { UserStatusActions } from '@/components/admin/user-status-actions';
+import { MemberPhoto } from '@/components/member-photo';
+import { PhotoUploadButton } from '@/components/photo-upload-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -42,6 +44,7 @@ export type AdminUserRow = {
     batch: string;
     isActive: boolean;
     hasPassword: boolean;
+    photoVersion: number | null;
     divisionId: string | null;
     division: { id: string; code: string; name: string } | null;
     userRoles: {
@@ -413,10 +416,20 @@ export function UsersTableClient({
                                             />
                                         </TableCell>
                                         <TableCell>
-                                            <span className="font-medium text-foreground">{u.fullName}</span>
-                                            <span className="block text-xs text-muted-foreground">
-                                                {u.email}
-                                            </span>
+                                            <div className="flex items-center gap-3">
+                                                <MemberPhoto
+                                                    userId={u.id}
+                                                    fullName={u.fullName}
+                                                    version={u.photoVersion}
+                                                    className="size-10 text-xs"
+                                                />
+                                                <div>
+                                                    <span className="font-medium text-foreground">{u.fullName}</span>
+                                                    <span className="block text-xs text-muted-foreground">
+                                                        {u.email}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         </TableCell>
                                         <TableCell className="font-mono text-xs">{u.barcodeId}</TableCell>
                                         <TableCell>
@@ -452,6 +465,10 @@ export function UsersTableClient({
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                <PhotoUploadButton
+                                                    userId={u.id}
+                                                    label={u.photoVersion === null ? 'Pasang Foto' : 'Ganti Foto'}
+                                                />
                                                 <ExportUserCodeDialog
                                                     user={{
                                                         fullName: u.fullName,

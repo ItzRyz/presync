@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, send } from '@/lib/api-client';
 import { CodeScanner, type ScannedFormat } from '@/components/attendance/code-scanner';
+import { ScanResultCard } from '@/components/attendance/scan-result-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,9 +24,21 @@ export function ScanStation({
     sessions: OpenSessionOption[];
     initialSessionId?: string;
 }) {
-    const { sessionId: selectedId, log, soundEnabled, selectSession, addLog, toggleSound } = useScanStore();
+    const {
+        sessionId: selectedId,
+        log,
+        lastScan,
+        soundEnabled,
+        selectSession,
+        setLastScan,
+        addLog,
+        toggleSound,
+    } = useScanStore();
     // Sesi yang dipilih sebelumnya bisa saja sudah ditutup.
     const sessionId = sessions.some((s) => s.id === selectedId) ? selectedId : (sessions[0]?.id ?? null);
+    const scannerRef = useRef<HTMLDivElement>(null);
+    const [hasCamera, setHasCamera] = useState(false);
+    const [isTakingPhoto, setIsTakingPhoto] = useState(false);
     const [manualCode, setManualCode] = useState('');
     const [isSubmittingCode, setIsSubmittingCode] = useState(false);
     const [scanStatus, setScanStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -50,12 +63,17 @@ export function ScanStation({
                 setTimeout(() => setScanStatus('idle'), 1200);
                 return;
             }
+            // Kamera sedang diarahkan ke wajah, bukan kartu.
+            if (isTakingPhoto) return;
             const res = await send(api.attendance.scan.$post({ json: { sessionId, code, format } }));
             if (res.success) {
-                toast.success(res.message);
+                setLastScan(res.scan);
+                setHasCamera(Boolean(scannerRef.current?.querySelector('video')?.videoWidth));
                 if (soundEnabled) soundEffects.playSuccess();
                 setScanStatus('success');
             } else {
+                // Jangan sampai "Bukan orangnya" membatalkan anggota sebelumnya.
+                setLastScan(null);
                 toast.error(res.message);
                 if (soundEnabled) soundEffects.playError();
                 setScanStatus('error');
@@ -64,7 +82,7 @@ export function ScanStation({
 
             addLog({ ok: res.success, message: res.message, format });
         },
-        [sessionId, soundEnabled, addLog]
+        [sessionId, soundEnabled, isTakingPhoto, setLastScan, addLog]
     );
 
     async function handleManualCodeSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -124,7 +142,25 @@ export function ScanStation({
                     </Button>
                 </div>
 
-                <CodeScanner onScan={handleScan} scanStatus={scanStatus} />
+                <div ref={scannerRef}>
+                    <CodeScanner onScan={handleScan} scanStatus={scanStatus} />
+                </div>
+
+                {lastScan && (
+                    <ScanResultCard
+                        key={lastScan.attendanceId}
+                        scan={lastScan}
+                        getVideo={() => scannerRef.current?.querySelector('video') ?? null}
+                        hasCamera={hasCamera}
+                        isTakingPhoto={isTakingPhoto}
+                        onTakingPhotoChange={setIsTakingPhoto}
+                        onPhotoSaved={(photoVersion) => setLastScan({ ...lastScan, photoVersion })}
+                        onCancelled={(message) => {
+                            setLastScan(null);
+                            addLog({ ok: false, message });
+                        }}
+                    />
+                )}
 
                 <form
                     onSubmit={handleManualCodeSubmit}
@@ -166,9 +202,11 @@ export function ScanStation({
                                     <span className={entry.ok ? 'font-medium text-foreground' : 'text-destructive'}>
                                         {entry.message}
                                     </span>
-                                    <Badge variant="outline" className="font-mono">
-                                        {entry.format === 'QR_CODE' ? 'QR' : 'Code 128'}
-                                    </Badge>
+                                    {entry.format && (
+                                        <Badge variant="outline" className="font-mono">
+                                            {entry.format === 'QR_CODE' ? 'QR' : 'Code 128'}
+                                        </Badge>
+                                    )}
                                 </li>
                             ))}
                         </ul>

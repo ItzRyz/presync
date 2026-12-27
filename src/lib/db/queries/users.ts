@@ -4,6 +4,7 @@ import { db } from "../client";
 import {
     authAccounts,
     divisions,
+    memberPhotos,
     roles,
     userRoles,
     users,
@@ -28,6 +29,7 @@ export async function listAllUsersWithRoles() {
             batch: users.batch,
             isActive: users.isActive,
             createdAt: users.createdAt,
+            photoUpdatedAt: memberPhotos.updatedAt,
             hasPassword: sql<boolean>`${authAccounts.password} is not null`,
             divisionId: divisions.id,
             divisionCode: divisions.code,
@@ -38,6 +40,7 @@ export async function listAllUsersWithRoles() {
             roleDescription: roles.description,
         })
         .from(users)
+        .leftJoin(memberPhotos, eq(memberPhotos.userId, users.id))
         .leftJoin(authAccounts, eq(authAccounts.userId, users.id))
         .leftJoin(divisions, eq(users.divisionId, divisions.id))
         .leftJoin(userRoles, eq(users.id, userRoles.userId))
@@ -55,6 +58,7 @@ export async function listAllUsersWithRoles() {
             isActive: boolean;
             createdAt: Date;
             hasPassword: boolean;
+            photoVersion: number | null;
             divisionId: string | null;
             division: { id: string; code: string; name: string } | null;
             userRoles: {
@@ -76,6 +80,7 @@ export async function listAllUsersWithRoles() {
                 isActive: r.isActive,
                 createdAt: r.createdAt,
                 hasPassword: r.hasPassword,
+                photoVersion: r.photoUpdatedAt?.getTime() ?? null,
                 divisionId: r.divisionId,
                 division: r.divisionId
                     ? {

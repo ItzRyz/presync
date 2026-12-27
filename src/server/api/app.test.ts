@@ -216,3 +216,103 @@ describe('sebagai anggota biasa', { skip: !url }, () => {
         assert.equal((await call('/api/profile', 'PATCH', { cookie }, {})).status, 401);
     });
 });
+
+describe('scan dan foto', { skip: !url }, () => {
+    const emails = ['operator', 'operator2', 'anggota'].map((name) => `uji-${name}@test.local`);
+    const password = 'rahasia-uji';
+    const cookies: string[] = [];
+    let memberId = '';
+    let classId = '';
+    let sessionId = '';
+    const json = async (response: Response) => (await response.json()) as Record<string, unknown>;
+    const scan = async (cookie: string) =>
+        json(
+            await call('/api/attendance/scan', 'POST', { cookie }, {
+                sessionId,
+                code: 'ISC9901001',
+                format: 'QR_CODE',
+            })
+        ) as Promise<{ success: boolean; scan: { attendanceId: string; photoVersion: number | null } }>;
+    const putPhoto = async (cookie: string, bytes: number[]) => {
+        const body = new FormData();
+        body.set('file', new File([new Uint8Array(bytes)], 'foto.jpg', { type: 'image/jpeg' }));
+        return app.request(`/api/members/${memberId}/photo`, {
+            method: 'PUT',
+            headers: { origin: 'http://localhost', cookie },
+            body,
+        });
+    };
+    const cleanUp = async () => {
+        const { db } = await import('@/lib/db');
+        const { classes, loginAttempts, users } = await import('@/lib/db/schema');
+        if (classId) await db.delete(classes).where(eq(classes.id, classId));
+        await db.delete(users).where(inArray(users.email, emails));
+        await db.delete(loginAttempts).where(inArray(loginAttempts.email, emails));
+    };
+
+    before(async () => {
+        await cleanUp();
+        const { db } = await import('@/lib/db');
+        const { classes, classSessions, divisions, roles } = await import('@/lib/db/schema');
+        const { createAccount } = await import('@/lib/accounts');
+        const allRoles = await db.select().from(roles);
+        const [division] = await db.select().from(divisions);
+        for (const [i, email] of emails.entries()) {
+            const code = i < 2 ? 'CLASS_MANAGER' : 'MEMBER';
+            const id = await db.transaction((tx) =>
+                createAccount(tx, {
+                    email,
+                    fullName: `Uji ${i}`,
+                    password,
+                    barcodeId: `ISC990100${i === 2 ? 1 : i + 5}`,
+                    divisionId: division.id,
+                    roleIds: [allRoles.find((r) => r.code === code)!.id],
+                })
+            );
+            if (i === 2) memberId = id;
+            const response = await call('/api/auth/login', 'POST', {}, { email, password });
+            cookies.push(response.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '));
+        }
+        const [created] = await db
+            .insert(classes)
+            .values({
+                divisionId: division.id,
+                name: 'Uji Scan',
+                dayOfWeek: 'MONDAY',
+                startTime: '08:00',
+                endTime: '10:00',
+            })
+            .returning();
+        classId = created.id;
+        const [session] = await db
+            .insert(classSessions)
+            .values({ classId, topic: 'Uji', sessionDate: '2026-10-05' })
+            .returning();
+        sessionId = session.id;
+    });
+    after(cleanUp);
+
+    test('hanya operator yang memindai bisa membatalkan, lalu anggota bisa di-scan lagi', async () => {
+        const first = await scan(cookies[0]);
+        assert.equal(first.success, true);
+        assert.equal(first.scan.photoVersion, null);
+        const cancel = `/api/attendance/${first.scan.attendanceId}/cancel`;
+        assert.equal((await json(await call(cancel, 'POST', { cookie: cookies[1] }))).success, false);
+        assert.equal((await scan(cookies[1])).success, false);
+        assert.equal((await json(await call(cancel, 'POST', { cookie: cookies[0] }))).success, true);
+        assert.equal((await scan(cookies[1])).success, true);
+    });
+
+    test('foto hanya JPEG, dipasang pengelola, dan dilihat pemilik atau pengelola', async () => {
+        const jpeg = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+        const view = (cookie: string) => call(`/api/members/${memberId}/photo`, 'GET', { cookie });
+        assert.equal((await view(cookies[2])).status, 404);
+        assert.equal((await putPhoto(cookies[2], jpeg)).status, 403);
+        assert.equal((await json(await putPhoto(cookies[0], [0x3c, 0x73, 0x76, 0x67]))).success, false);
+        assert.equal((await json(await putPhoto(cookies[0], jpeg))).success, true);
+        const own = await view(cookies[2]);
+        assert.equal(own.headers.get('content-type'), 'image/jpeg');
+        assert.deepEqual([...new Uint8Array(await own.arrayBuffer())], jpeg);
+        assert.equal((await view(cookies[1])).status, 200);
+    });
+});

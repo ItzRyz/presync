@@ -78,6 +78,9 @@ export const attendanceRoutes = new Hono<ApiEnv>()
             )
         )
     )
+    .post('/:id/cancel', managers(), idParam, async (c) =>
+        c.json(await attendance.cancelOwnScan(c.var.user, c.req.valid('param').id))
+    )
     .delete('/:id', allow('ADMIN'), idParam, async (c) =>
         c.json(await operations.deleteAttendanceAdmin(c.var.user, c.req.valid('param').id))
     );

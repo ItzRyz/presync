@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, ne } from 'drizzle-orm';
 import { buildClassRecap, isClassMember, isLate, type RecapSheet } from '@/lib/attendance';
 import { db } from '@/lib/db';
 import { loadAttendanceData } from '@/lib/db/queries/attendance';
@@ -16,11 +16,25 @@ import {
     type RecordManualAttendanceInput,
     type ScanAttendanceInput,
 } from '@/lib/validation/attendance.schema';
+import { findPhotoVersion } from './photos';
 import type { ActionResponse, Actor } from './types';
 
 export type ScanAttendanceResponse =
-    | { success: true; message: string; member: { fullName: string; barcodeId: string } }
+    | { success: true; message: string; scan: ScanResult }
     | { success: false; message: string };
+
+export interface ScanResult {
+    attendanceId: string;
+    memberId: string;
+    fullName: string;
+    barcodeId: string;
+    isLate: boolean;
+    isGuest: boolean;
+    photoVersion: number | null;
+}
+
+// Setelah ini, koreksi dilakukan lewat halaman kelas atau admin.
+const CANCEL_WINDOW_MINUTES = 10;
 
 // Format html5-qrcode -> enum scan_method di database.
 const SCAN_METHOD = {
@@ -93,22 +107,26 @@ export async function scanAttendance(
     const status = isLate(scannedAt, session.sessionDate, session.class.startTime)
         ? 'LATE'
         : 'PRESENT';
-    const guestNote = isClassMember(member, session.class) ? '' : ' (tamu, di luar kelas ini)';
+    const isGuest = !isClassMember(member, session.class);
+    const guestNote = isGuest ? ' (tamu, di luar kelas ini)' : '';
 
     // Unique index (session_id, user_id) menjadi penjaga akhir double-scan,
     // termasuk saat dua scan untuk anggota yang sama masuk bersamaan.
-    const inserted = await db
-        .insert(attendances)
-        .values({
-            sessionId,
-            userId: member.id,
-            scanMethod: SCAN_METHOD[format],
-            status,
-            scannedBy: operator.id,
-            scannedAt,
-        })
-        .onConflictDoNothing({ target: [attendances.sessionId, attendances.userId] })
-        .returning({ id: attendances.id });
+    const [inserted, photoVersion] = await Promise.all([
+        db
+            .insert(attendances)
+            .values({
+                sessionId,
+                userId: member.id,
+                scanMethod: SCAN_METHOD[format],
+                status,
+                scannedBy: operator.id,
+                scannedAt,
+            })
+            .onConflictDoNothing({ target: [attendances.sessionId, attendances.userId] })
+            .returning({ id: attendances.id }),
+        findPhotoVersion(member.id),
+    ]);
 
     if (inserted.length === 0) {
         return { success: false, message: `${member.fullName} sudah tercatat di sesi ini.` };
@@ -133,8 +151,52 @@ export async function scanAttendance(
     return {
         success: true,
         message: `${member.fullName} tercatat ${status === 'LATE' ? 'terlambat' : 'hadir'}${guestNote}.`,
-        member: { fullName: member.fullName, barcodeId: member.barcodeId },
+        scan: {
+            attendanceId: inserted[0].id,
+            memberId: member.id,
+            fullName: member.fullName,
+            barcodeId: member.barcodeId,
+            isLate: status === 'LATE',
+            isGuest,
+            photoVersion,
+        },
     };
+}
+
+/** Operator membatalkan scan-nya sendiri karena orangnya bukan pemilik kartu. */
+export async function cancelOwnScan(operator: Actor, attendanceId: string): Promise<ActionResponse> {
+    const [cancelled] = await db
+        .delete(attendances)
+        .where(
+            and(
+                eq(attendances.id, attendanceId),
+                eq(attendances.scannedBy, operator.id),
+                ne(attendances.scanMethod, 'MANUAL'),
+                gt(attendances.scannedAt, new Date(Date.now() - CANCEL_WINDOW_MINUTES * 60_000))
+            )
+        )
+        .returning({ sessionId: attendances.sessionId, userId: attendances.userId });
+    if (!cancelled) {
+        return {
+            success: false,
+            message: `Hanya scan Anda sendiri dalam ${CANCEL_WINDOW_MINUTES} menit terakhir yang bisa dibatalkan di sini.`,
+        };
+    }
+
+    const member = await db.query.users.findFirst({
+        where: eq(users.id, cancelled.userId),
+        columns: { fullName: true },
+    });
+    await recordAuditLog({
+        actor: { id: operator.id, name: operator.fullName, email: operator.email },
+        module: 'ATTENDANCE',
+        action: 'DELETE',
+        entityType: 'attendance',
+        entityId: attendanceId,
+        summary: `Membatalkan scan ${member?.fullName}: bukan pemilik kartu`,
+        beforeData: cancelled,
+    });
+    return { success: true, message: `Absensi ${member?.fullName} dibatalkan.` };
 }
 
 export async function recordManualAttendance(

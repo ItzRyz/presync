@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { getCurrentUserWithRoles } from '@/lib/rbac';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
+import { findPhotoVersion } from '@/server/services/photos';
+import { MemberPhoto } from '@/components/member-photo';
 import { MemberCard } from '@/components/attendance/member-card';
 import { ProfileClient } from '@/components/profile/profile-client';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +18,7 @@ export default async function ProfilePage() {
         getActiveSemester(),
     ]);
     if (!user) redirect('/login');
+    const photoVersion = await findPhotoVersion(user.id);
 
     return (
         <div className="grid gap-6">
@@ -35,13 +38,20 @@ export default async function ProfilePage() {
 
                 <div className="grid gap-6 lg:col-span-5">
                     <Card className="glass-card p-5">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
+                        <div className="flex items-start justify-between gap-3">
+                            <MemberPhoto
+                                userId={user.id}
+                                fullName={user.fullName}
+                                version={photoVersion}
+                                className="size-16 text-lg"
+                            />
+                            <div className="flex-1">
                                 <h2 className="text-sm font-semibold text-foreground">
                                     Kartu Kredensial Digital
                                 </h2>
                                 <p className="text-xs text-muted-foreground">
                                     Siap dipindai untuk presensi sesi kelas.
+                                    {photoVersion === null && ' Foto dipasang oleh pengurus.'}
                                 </p>
                             </div>
                             <Badge variant="secondary" className="text-[10px]">

@@ -33,8 +33,3 @@ export function useMutate() {
 export function openFresh(path: string) {
     window.location.assign(path);
 }
-
-export async function logout() {
-    await send(api.auth.logout.$post());
-    openFresh('/login');
-}

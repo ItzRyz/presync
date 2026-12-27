@@ -35,6 +35,8 @@ export const authRoutes = new Hono<ApiEnv>()
             returnHeaders: true,
         });
         withCookies(c, headers);
+        // Foto anggota tidak boleh tertinggal di cache perangkat.
+        c.header('clear-site-data', '"cache"');
         return c.json({ success: true, message: 'Anda sudah keluar.' });
     });
 

@@ -25,7 +25,7 @@ export const memberRoutes = new Hono<ApiEnv>()
         return c.body(new Uint8Array(data), 200, {
             'content-type': 'image/jpeg',
             // Alamatnya memuat versi foto, jadi foto baru selalu punya alamat baru.
-            'cache-control': 'private, max-age=86400',
+            'cache-control': 'private, max-age=604800',
             'x-content-type-options': 'nosniff',
         });
     })

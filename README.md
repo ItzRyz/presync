@@ -98,6 +98,9 @@ flowchart LR
   1. Pilih sesi pertemuan yang berstatus **Dibuka**.
   2. Arahkan kamera ke **QR Code / Barcode 128** anggota (atau masukkan kode ID ISC secara manual).
   3. Sistem otomatis mencegah pencatatan ganda jika kartu yang sama terpindai berulang kali dalam hitungan detik.
+  4. Cocokkan foto yang tampil dengan orangnya. Jika berbeda, tekan **Bukan orangnya** (maksimal 10 menit setelah scan).
+  5. Jika anggota belum punya foto, pastikan dia pemilik kartu, lalu tekan **Ambil Foto**. Hanya admin dan pengelola kelas yang bisa memasang foto.
+  6. Buka halaman scan selagi ada internet. Jika internet putus, tetap scan seperti biasa; scan dikirim otomatis setelah online, paling lambat 24 jam. Jangan menutup tab atau menghapus data browser sebelum antreannya kosong.
 - **Riwayat Presensi (`/classes/history`)**: Pantau daftar kehadiran di tiap sesi lengkap dengan status (`Hadir`, `Terlambat`, `Izin`) dan persentase kehadiran. Scan lebih dari 15 menit setelah jam mulai tercatat `Terlambat`, tetap dihitung hadir.
 - **Rekap Excel**: Tombol **Unduh Rekap Excel** di halaman detail kelas menghasilkan tabel anggota x pertemuan. Persentase = hadir / (hadir + alfa); izin tidak mengurangi, dan sesi baru dihitung setelah ditutup.
 

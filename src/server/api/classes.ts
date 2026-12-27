@@ -66,6 +66,7 @@ export const attendanceRoutes = new Hono<ApiEnv>()
     .post('/', managers(), validate('json', recordManualAttendanceSchema), async (c) =>
         c.json(await attendance.recordManualAttendance(c.var.user, c.req.valid('json')))
     )
+    .get('/roster', managers(), async (c) => c.json(await attendance.getScanRoster()))
     .post('/scan', managers(), validate('json', scanAttendanceSchema), async (c) =>
         c.json(await attendance.scanAttendance(c.var.user, c.req.valid('json')))
     )

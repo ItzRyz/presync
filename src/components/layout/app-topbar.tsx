@@ -19,7 +19,7 @@ import {
     UserCog,
     Wallet,
 } from 'lucide-react';
-import { logout } from '@/lib/api-client';
+import { logout } from '@/lib/logout';
 import { cn } from '@/lib/utils';
 import { useSessionUser } from '@/stores/user-store';
 import { ThemeToggle } from '@/components/theme-toggle';

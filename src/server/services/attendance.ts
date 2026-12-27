@@ -2,10 +2,10 @@ import { and, eq, gt, ne } from 'drizzle-orm';
 import { buildClassRecap, isClassMember, isLate, type RecapSheet } from '@/lib/attendance';
 import { db } from '@/lib/db';
 import { loadAttendanceData } from '@/lib/db/queries/attendance';
-import { attendances, classes, classSessions, users } from '@/lib/db/schema';
+import { attendances, classes, classSessions, memberPhotos, users } from '@/lib/db/schema';
 import { recordAuditLog } from '@/lib/audit';
+import { wibDateKey } from '@/lib/wib';
 import {
-    acquireScanDedupe,
     CACHE_KEYS,
     CACHE_TTL,
     getOrSetCache,
@@ -49,12 +49,10 @@ export async function scanAttendance(
     // Scan dilakukan oleh operator (pengelola kelas), bukan oleh anggota sendiri.
     const { sessionId, code, format } = input;
 
-    const isFreshScan = await acquireScanDedupe(sessionId, code);
-    if (!isFreshScan) {
-        return {
-            success: false,
-            message: 'Scan duplikat terdeteksi, mohon tunggu beberapa detik.',
-        };
+    const now = Date.now();
+    const scannedAt = new Date(input.scannedAt);
+    if (scannedAt.getTime() > now + 2 * 60_000) {
+        return { success: false, message: 'Jam perangkat tidak sesuai. Muat ulang halaman scan.' };
     }
 
     const session = await getOrSetCache(
@@ -75,7 +73,11 @@ export async function scanAttendance(
     if (!session) {
         return { success: false, message: 'Sesi tidak ditemukan.' };
     }
-    if (!session.isOpen) {
+    // Scan offline boleh menyusul walau sesi sudah ditutup, asalkan dilakukan pada hari sesi itu.
+    const age = now - scannedAt.getTime();
+    const isLateDelivery =
+        age > 60_000 && age < 24 * 60 * 60_000 && wibDateKey(scannedAt) === session.sessionDate;
+    if (!session.isOpen && !isLateDelivery) {
         return { success: false, message: 'Sesi absensi sudah ditutup.' };
     }
 
@@ -103,7 +105,6 @@ export async function scanAttendance(
         return { success: false, message: `Akun ${member.fullName} tidak aktif.` };
     }
 
-    const scannedAt = new Date();
     const status = isLate(scannedAt, session.sessionDate, session.class.startTime)
         ? 'LATE'
         : 'PRESENT';
@@ -116,6 +117,7 @@ export async function scanAttendance(
         db
             .insert(attendances)
             .values({
+                id: input.id,
                 sessionId,
                 userId: member.id,
                 scanMethod: SCAN_METHOD[format],
@@ -128,7 +130,27 @@ export async function scanAttendance(
         findPhotoVersion(member.id),
     ]);
 
+    const result: ScanAttendanceResponse = {
+        success: true,
+        message: `${member.fullName} tercatat ${status === 'LATE' ? 'terlambat' : 'hadir'}${guestNote}.`,
+        scan: {
+            attendanceId: input.id,
+            memberId: member.id,
+            fullName: member.fullName,
+            barcodeId: member.barcodeId,
+            isLate: status === 'LATE',
+            isGuest,
+            photoVersion,
+        },
+    };
+
     if (inserted.length === 0) {
+        const existing = await db.query.attendances.findFirst({
+            where: and(eq(attendances.sessionId, sessionId), eq(attendances.userId, member.id)),
+            columns: { id: true },
+        });
+        // Balasan pertama hilang di jalan, lalu perangkat mengirim ulang scan yang sama.
+        if (existing?.id === input.id) return result;
         return { success: false, message: `${member.fullName} sudah tercatat di sesi ini.` };
     }
 
@@ -148,18 +170,33 @@ export async function scanAttendance(
         },
     });
 
+    return result;
+}
+
+export type RosterMember = Awaited<ReturnType<typeof getScanRoster>>['members'][number];
+
+/** Bekal scan tanpa internet: anggota aktif dan jam server. */
+export async function getScanRoster() {
+    const members = await db
+        .select({
+            id: users.id,
+            fullName: users.fullName,
+            barcodeId: users.barcodeId,
+            divisionId: users.divisionId,
+            batchId: users.batchId,
+            batch: users.batch,
+            photoUpdatedAt: memberPhotos.updatedAt,
+        })
+        .from(users)
+        .leftJoin(memberPhotos, eq(memberPhotos.userId, users.id))
+        .where(eq(users.isActive, true));
     return {
-        success: true,
-        message: `${member.fullName} tercatat ${status === 'LATE' ? 'terlambat' : 'hadir'}${guestNote}.`,
-        scan: {
-            attendanceId: inserted[0].id,
-            memberId: member.id,
-            fullName: member.fullName,
-            barcodeId: member.barcodeId,
-            isLate: status === 'LATE',
-            isGuest,
-            photoVersion,
-        },
+        success: true as const,
+        serverTime: Date.now(),
+        members: members.map(({ photoUpdatedAt, ...member }) => ({
+            ...member,
+            photoVersion: photoUpdatedAt?.getTime() ?? null,
+        })),
     };
 }
 

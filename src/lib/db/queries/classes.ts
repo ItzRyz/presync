@@ -81,7 +81,8 @@ export async function listOpenSessions() {
         where: eq(classSessions.isOpen, true),
         orderBy: desc(classSessions.sessionDate),
         with: {
-            class: { with: { division: true } },
+            class: { with: { division: true, batch: { columns: { code: true } } } },
+            attendances: { columns: { userId: true } },
         },
     });
 }

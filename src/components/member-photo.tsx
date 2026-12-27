@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 export function MemberPhoto({
@@ -11,7 +14,10 @@ export function MemberPhoto({
     version: number | null;
     className?: string;
 }) {
-    if (version === null) {
+    const src = `/api/members/${userId}/photo?v=${version}`;
+    const [failedSrc, setFailedSrc] = useState('');
+
+    if (version === null || failedSrc === src) {
         return (
             <div
                 aria-hidden="true"
@@ -28,9 +34,10 @@ export function MemberPhoto({
         // Foto butuh cookie login, jadi tidak bisa lewat pengoptimal gambar Next.js.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src={`/api/members/${userId}/photo?v=${version}`}
+            src={src}
             alt={`Foto ${fullName}`}
             loading="lazy"
+            onError={() => setFailedSrc(src)}
             className={cn('shrink-0 rounded-xl bg-muted object-cover', className)}
         />
     );

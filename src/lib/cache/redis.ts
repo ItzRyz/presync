@@ -8,15 +8,12 @@ export const CACHE_KEYS = {
     BATCHES: 'presync:v2:batches',
     session: (sessionId: string) => `presync:v3:session:${sessionId}`,
     barcode: (code: string) => `presync:v3:barcode:${code}`,
-    scanDedupe: (sessionId: string, code: string) =>
-        `presync:v2:scan_dedupe:${sessionId}:${code}`,
 } as const;
 
 export const CACHE_TTL = {
     MASTER_DATA: 3600, // 1 jam (disertai explicit invalidation di Server Actions)
     SESSION_STATUS: 60, // 60 detik untuk status buka/tutup sesi
     MEMBER_BARCODE: 300, // 5 menit untuk lookup barcode anggota
-    SCAN_DEDUPE: 3, // 3 detik untuk menahan double-tap/burst scan identik
 } as const;
 
 let cachedClient: Redis | null | undefined;
@@ -97,25 +94,3 @@ export async function invalidateCache(...keys: string[]): Promise<void> {
         console.warn('[Cache] Gagal invalidasi cache:', validKeys, err);
     }
 }
-
-/**
- * Mengunci sementara kombinasi `(sessionId, barcode)` selama `SCAN_DEDUPE` detik
- * menggunakan `SET NX EX` agar retry kamera beruntun tidak membebani Postgres.
- * Mengembalikan `true` jika request boleh lanjut, atau `false` jika duplikat burst.
- */
-export async function acquireScanDedupe(sessionId: string, code: string): Promise<boolean> {
-    const redis = getRedisClient();
-    if (!redis) return true;
-
-    try {
-        const result = await redis.set(CACHE_KEYS.scanDedupe(sessionId, code), 1, {
-            nx: true,
-            ex: CACHE_TTL.SCAN_DEDUPE,
-        });
-        return result === 'OK';
-    } catch (err) {
-        console.warn('[Cache] Gagal acquireScanDedupe, fallback ke guard DB:', err);
-        return true;
-    }
-}
-

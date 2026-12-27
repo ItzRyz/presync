@@ -17,6 +17,14 @@ export default async function ClassesScanPage({
     const sessions = await listOpenSessions();
     const options = sessions.map((s) => ({
         id: s.id,
+        sessionDate: s.sessionDate,
+        startTime: s.class.startTime,
+        class: {
+            divisionId: s.class.divisionId,
+            batchId: s.class.batchId,
+            batch: s.class.batch,
+        },
+        recordedUserIds: s.attendances.map((a) => a.userId),
         label: `${s.class.name} (${s.class.division.name}) - ${s.topic} [${s.sessionDate}]`,
     }));
 

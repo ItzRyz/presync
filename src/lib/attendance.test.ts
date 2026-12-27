@@ -101,7 +101,8 @@ test('belum ada data menghasilkan null, bukan 100%', () => {
 });
 
 test('ID anggota di atas nomor 999 tetap bisa di-scan', () => {
-    const input = { sessionId: '7f0c1c5e-3f3b-4d7a-9a53-0c1f2f7b8a11', format: 'QR_CODE' };
+    const id = '7f0c1c5e-3f3b-4d7a-9a53-0c1f2f7b8a11';
+    const input = { id, sessionId: id, format: 'QR_CODE', scannedAt: '2026-10-05T01:00:00.000Z' };
     assert.equal(scanAttendanceSchema.safeParse({ ...input, code: 'ISC26011000' }).success, true);
     assert.equal(scanAttendanceSchema.safeParse({ ...input, code: 'ISC260100' }).success, false);
 });

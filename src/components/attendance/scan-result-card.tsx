@@ -5,6 +5,7 @@ import { Camera, UserX } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, send } from '@/lib/api-client';
 import { toPhotoFile } from '@/lib/photo';
+import { cancelScan } from '@/lib/scan-sync';
 import type { ScanResult } from '@/server/services/attendance';
 import { MemberPhoto } from '@/components/member-photo';
 import { PhotoUploadButton } from '@/components/photo-upload-button';
@@ -33,9 +34,7 @@ export function ScanResultCard({
 
     async function handleCancel() {
         setIsPending(true);
-        const res = await send(
-            api.attendance[':id'].cancel.$post({ param: { id: scan.attendanceId } })
-        );
+        const res = await cancelScan(scan.attendanceId, scan.fullName);
         setIsPending(false);
         if (res.success) onCancelled(res.message);
         else toast.error(res.message);

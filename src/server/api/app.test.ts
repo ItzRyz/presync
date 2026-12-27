@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { eq, inArray } from 'drizzle-orm';
 
+import { wibDateKey } from '@/lib/wib';
+
 // Memakai database uji yang sudah berisi skema dan seed, bukan database asli.
 const url = process.env.TEST_DATABASE_URL;
 process.env.DATABASE_URL = url ?? 'postgres://test@127.0.0.1:1/test';
@@ -225,12 +227,15 @@ describe('scan dan foto', { skip: !url }, () => {
     let classId = '';
     let sessionId = '';
     const json = async (response: Response) => (await response.json()) as Record<string, unknown>;
-    const scan = async (cookie: string) =>
+    const scan = async (cookie: string, extra: { id?: string; scannedAt?: string } = {}) =>
         json(
             await call('/api/attendance/scan', 'POST', { cookie }, {
                 sessionId,
                 code: 'ISC9901001',
                 format: 'QR_CODE',
+                id: crypto.randomUUID(),
+                scannedAt: new Date().toISOString(),
+                ...extra,
             })
         ) as Promise<{ success: boolean; scan: { attendanceId: string; photoVersion: number | null } }>;
     const putPhoto = async (cookie: string, bytes: number[]) => {
@@ -286,7 +291,7 @@ describe('scan dan foto', { skip: !url }, () => {
         classId = created.id;
         const [session] = await db
             .insert(classSessions)
-            .values({ classId, topic: 'Uji', sessionDate: '2026-10-05' })
+            .values({ classId, topic: 'Uji', sessionDate: wibDateKey(new Date()) })
             .returning();
         sessionId = session.id;
     });
@@ -301,6 +306,36 @@ describe('scan dan foto', { skip: !url }, () => {
         assert.equal((await scan(cookies[1])).success, false);
         assert.equal((await json(await call(cancel, 'POST', { cookie: cookies[0] }))).success, true);
         assert.equal((await scan(cookies[1])).success, true);
+    });
+
+    test('scan offline aman dikirim ulang dan boleh menyusul setelah sesi ditutup', async () => {
+        const { db } = await import('@/lib/db');
+        const { attendances, classSessions } = await import('@/lib/db/schema');
+        const reset = () => db.delete(attendances).where(eq(attendances.sessionId, sessionId));
+        const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+        await reset();
+        const id = crypto.randomUUID();
+        assert.equal((await scan(cookies[0], { id })).success, true);
+        assert.equal((await scan(cookies[0], { id })).success, true);
+        assert.equal((await scan(cookies[0])).success, false);
+        const saved = await db.select().from(attendances).where(eq(attendances.sessionId, sessionId));
+        assert.deepEqual(saved.map((row) => row.id), [id]);
+
+        await reset();
+        await db.update(classSessions).set({ isOpen: false }).where(eq(classSessions.id, sessionId));
+        const scannedAt = minutesAgo(5);
+        // Lima menit lalu bisa jatuh pada hari sebelumnya jika tes berjalan tepat setelah tengah malam.
+        await db
+            .update(classSessions)
+            .set({ sessionDate: wibDateKey(scannedAt) })
+            .where(eq(classSessions.id, sessionId));
+        assert.equal((await scan(cookies[0])).success, false);
+        assert.equal((await scan(cookies[0], { scannedAt: minutesAgo(-30) })).success, false);
+        assert.equal((await scan(cookies[0], { scannedAt: minutesAgo(3 * 24 * 60) })).success, false);
+        assert.equal((await scan(cookies[0], { scannedAt })).success, true);
+        const [late] = await db.select().from(attendances).where(eq(attendances.sessionId, sessionId));
+        assert.equal(late.scannedAt.toISOString(), scannedAt);
     });
 
     test('foto hanya JPEG, dipasang pengelola, dan dilihat pemilik atau pengelola', async () => {

@@ -1,10 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, send } from '@/lib/api-client';
+import { isClassMember, isLate, type ClassScope } from '@/lib/attendance';
+import { syncScans } from '@/lib/scan-sync';
+import { BARCODE_ID_PATTERN } from '@/lib/validation/attendance.schema';
 import { CodeScanner, type ScannedFormat } from '@/components/attendance/code-scanner';
+import { useRoster } from '@/components/attendance/use-roster';
 import { ScanResultCard } from '@/components/attendance/scan-result-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { soundEffects } from '@/lib/sound';
 import { useScanStore } from '@/stores/scan-store';
 
-export type OpenSessionOption = { id: string; label: string };
+export type OpenSessionOption = {
+    id: string;
+    label: string;
+    sessionDate: string;
+    startTime: string;
+    class: ClassScope;
+    recordedUserIds: string[];
+};
 
 export function ScanStation({
     sessions,
@@ -28,14 +39,26 @@ export function ScanStation({
         sessionId: selectedId,
         log,
         lastScan,
+        accepted,
+        queue,
         soundEnabled,
         selectSession,
         setLastScan,
         addLog,
+        addScan,
         toggleSound,
     } = useScanStore();
     // Sesi yang dipilih sebelumnya bisa saja sudah ditutup.
-    const sessionId = sessions.some((s) => s.id === selectedId) ? selectedId : (sessions[0]?.id ?? null);
+    const session = sessions.find((s) => s.id === selectedId) ?? sessions[0];
+    const sessionId = session?.id ?? null;
+    const { roster, clockOffset } = useRoster();
+    const router = useRouter();
+    const recorded = new Set([
+        ...(session?.recordedUserIds ?? []),
+        ...Object.values(accepted)
+            .filter((key) => key.startsWith(`${sessionId}:`))
+            .map((key) => key.split(':')[1]),
+    ]);
     const scannerRef = useRef<HTMLDivElement>(null);
     const [hasCamera, setHasCamera] = useState(false);
     const [isTakingPhoto, setIsTakingPhoto] = useState(false);
@@ -54,36 +77,76 @@ export function ScanStation({
         if (!soundEnabled) soundEffects.playSuccess();
     };
 
-    const handleScan = useCallback(
-        async (code: string, format: ScannedFormat) => {
-            if (!sessionId) {
-                toast.error('Pilih sesi terlebih dahulu.');
-                if (soundEnabled) soundEffects.playError();
-                setScanStatus('error');
-                setTimeout(() => setScanStatus('idle'), 1200);
-                return;
-            }
-            // Kamera sedang diarahkan ke wajah, bukan kartu.
-            if (isTakingPhoto) return;
-            const res = await send(api.attendance.scan.$post({ json: { sessionId, code, format } }));
-            if (res.success) {
-                setLastScan(res.scan);
-                setHasCamera(Boolean(scannerRef.current?.querySelector('video')?.videoWidth));
-                if (soundEnabled) soundEffects.playSuccess();
-                setScanStatus('success');
-            } else {
-                // Jangan sampai "Bukan orangnya" membatalkan anggota sebelumnya.
-                setLastScan(null);
-                toast.error(res.message);
-                if (soundEnabled) soundEffects.playError();
-                setScanStatus('error');
-            }
-            setTimeout(() => setScanStatus('idle'), 1200);
+    function signal(ok: boolean) {
+        if (soundEnabled) {
+            if (ok) soundEffects.playSuccess();
+            else soundEffects.playError();
+        }
+        setScanStatus(ok ? 'success' : 'error');
+        setTimeout(() => setScanStatus('idle'), 1200);
+    }
 
-            addLog({ ok: res.success, message: res.message, format });
-        },
-        [sessionId, soundEnabled, isTakingPhoto, setLastScan, addLog]
-    );
+    function reject(message: string, format: ScannedFormat) {
+        // Jangan sampai "Bukan orangnya" membatalkan anggota sebelumnya.
+        setLastScan(null);
+        toast.error(message);
+        addLog({ ok: false, message, format });
+        signal(false);
+    }
+
+    async function handleScan(rawCode: string, format: ScannedFormat) {
+        // Kamera sedang diarahkan ke wajah, bukan kartu.
+        if (isTakingPhoto) return;
+        if (!session) return reject('Pilih sesi terlebih dahulu.', format);
+
+        const code = rawCode.trim().toUpperCase();
+        if (!BARCODE_ID_PATTERN.test(code)) return reject('Kode kartu tidak dikenali.', format);
+
+        const scannedAt = new Date(Date.now() + clockOffset.current);
+        const scan = {
+            id: crypto.randomUUID(),
+            sessionId: session.id,
+            code,
+            format,
+            scannedAt: scannedAt.toISOString(),
+        };
+        setHasCamera(Boolean(scannerRef.current?.querySelector('video')?.videoWidth));
+
+        const member = roster.current.get(code);
+        if (member) {
+            if (recorded.has(member.id)) {
+                return reject(`${member.fullName} sudah tercatat di sesi ini.`, format);
+            }
+            const late = isLate(scannedAt, session.sessionDate, session.startTime);
+            const isGuest = !isClassMember(member, session.class);
+            addScan(scan, {
+                result: {
+                    attendanceId: scan.id,
+                    memberId: member.id,
+                    fullName: member.fullName,
+                    barcodeId: member.barcodeId,
+                    isLate: late,
+                    isGuest,
+                    photoVersion: member.photoVersion,
+                },
+                message: `${member.fullName} tercatat ${late ? 'terlambat' : 'hadir'}${isGuest ? ' (tamu, di luar kelas ini)' : ''}.`,
+            });
+            signal(true);
+            void syncScans();
+            return;
+        }
+
+        // Anggota baru atau data perangkat belum termuat: tunggu jawaban server.
+        addScan(scan, null);
+        await syncScans();
+        const { queue: remaining, accepted: known } = useScanStore.getState();
+        if (remaining.some(({ id }) => id === scan.id)) {
+            addLog({ ok: true, message: `${code} disimpan. Namanya muncul setelah online.`, format });
+            signal(true);
+        } else {
+            signal(Boolean(known[scan.id]));
+        }
+    }
 
     async function handleManualCodeSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -146,6 +209,15 @@ export function ScanStation({
                     <CodeScanner onScan={handleScan} scanStatus={scanStatus} />
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+                    <span className="font-medium">{recorded.size} tercatat</span>
+                    {queue.length > 0 && (
+                        <span className="text-muted-foreground">
+                            {queue.length} scan menunggu dikirim. Jangan hapus data browser ini.
+                        </span>
+                    )}
+                </div>
+
                 {lastScan && (
                     <ScanResultCard
                         key={lastScan.attendanceId}
@@ -154,10 +226,15 @@ export function ScanStation({
                         hasCamera={hasCamera}
                         isTakingPhoto={isTakingPhoto}
                         onTakingPhotoChange={setIsTakingPhoto}
-                        onPhotoSaved={(photoVersion) => setLastScan({ ...lastScan, photoVersion })}
+                        onPhotoSaved={(photoVersion) => {
+                            setLastScan({ ...lastScan, photoVersion });
+                            const member = roster.current.get(lastScan.barcodeId);
+                            if (member) roster.current.set(member.barcodeId, { ...member, photoVersion });
+                        }}
                         onCancelled={(message) => {
                             setLastScan(null);
                             addLog({ ok: false, message });
+                            router.refresh();
                         }}
                     />
                 )}

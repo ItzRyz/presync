@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { getAllowedMenuKeysForUser, getCurrentUserWithRoles } from '@/lib/rbac';
+import { getAllowedMenuKeysForUser, getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
+import { ScanSync } from '@/components/attendance/scan-sync';
 import { AppTopbar } from '@/components/layout/app-topbar';
 import { UserStoreProvider } from '@/stores/user-store';
 
@@ -30,6 +31,7 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
                 allowedMenus,
             }}
         >
+            {hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']) && <ScanSync />}
             <div className="min-h-screen bg-background ambient-canvas p-2 sm:p-4 lg:p-6">
                 <div className="mx-auto flex min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-2rem)] lg:min-h-[calc(100vh-3rem)] max-w-7xl flex-col overflow-hidden rounded-3xl border border-white/50 dark:border-white/10 bg-card/60 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
                     <AppTopbar activeSemesterName={activeSemester?.name ?? null} />

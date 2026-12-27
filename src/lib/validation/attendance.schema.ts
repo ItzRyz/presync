@@ -23,6 +23,9 @@ export const scanAttendanceSchema = z.object({
         .toUpperCase()
         .regex(BARCODE_ID_PATTERN, { message: 'Kode kartu tidak dikenali' }),
     format: z.enum(SCANNED_FORMATS, { message: 'Format kode tidak didukung' }),
+    // Dibuat perangkat, supaya scan offline bisa dikirim ulang dengan aman.
+    id: z.uuid({ message: 'ID scan tidak valid' }),
+    scannedAt: z.iso.datetime({ message: 'Waktu scan tidak valid' }),
 });
 
 export const recordManualAttendanceSchema = z.object({

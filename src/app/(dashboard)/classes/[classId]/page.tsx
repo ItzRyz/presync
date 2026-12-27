@@ -3,8 +3,15 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { ArrowLeft, CalendarDays, ScanLine } from 'lucide-react';
 import { z } from 'zod';
-import { isClassMember } from '@/lib/attendance';
-import { findClassWithSessions, listActiveMembers } from '@/lib/db/queries';
+import {
+    countedOutcome,
+    findStatus,
+    indexRecords,
+    isClassMember,
+    OUTCOME_LABELS,
+    type AttendanceOutcome,
+} from '@/lib/attendance';
+import { findClassWithSessions, listActiveMembers, loadAttendanceData } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { DAY_LABELS } from '@/lib/validation/class.schema';
 import { ClassRecapButton } from '@/components/classes/class-recap-button';
@@ -20,6 +27,21 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 const formatTime = (value: string) => value.slice(0, 5);
 
+function OwnStatus({ outcome, isOpen }: { outcome?: AttendanceOutcome; isOpen: boolean }) {
+    if (!outcome) {
+        return (
+            <span className="text-xs text-muted-foreground">
+                {isOpen ? 'Belum tercatat' : 'Tidak dihitung'}
+            </span>
+        );
+    }
+    return (
+        <Badge variant={outcome === 'PRESENT' ? 'default' : outcome === 'ABSENT' ? 'destructive' : 'secondary'}>
+            {OUTCOME_LABELS[outcome]}
+        </Badge>
+    );
+}
+
 export default async function ClassDetailPage({ params }: { params: Promise<{ classId: string }> }) {
     await connection();
     const { classId } = await params;
@@ -31,11 +53,25 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
 
     const canManage = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
 
-    const [classData, activeMembers] = await Promise.all([
-        findClassWithSessions(classId),
+    const [classData, activeMembers, ownData] = await Promise.all([
+        findClassWithSessions(classId, canManage ? undefined : user.id),
         canManage ? listActiveMembers() : Promise.resolve([]),
+        canManage ? null : loadAttendanceData({ classId, userId: user.id }),
     ]);
     if (!classData) notFound();
+
+    const ownOutcomes = new Map<string, AttendanceOutcome>();
+    if (ownData) {
+        const index = indexRecords(ownData.records);
+        for (const session of ownData.sessions) {
+            for (const member of ownData.members) {
+                const status = findStatus(index, session, member);
+                // Status yang tercatat tetap ditampilkan walau tidak dihitung (tamu, sesi masih dibuka).
+                const outcome = status ?? countedOutcome(member, session, status);
+                if (outcome) ownOutcomes.set(session.id, outcome);
+            }
+        }
+    }
 
     const memberOptions = activeMembers.map((m) => ({
         id: m.id,
@@ -135,14 +171,17 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                     </Badge>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-                                    <SessionAttendanceManager
-                                        sessionId={s.id}
-                                        sessionTopic={s.topic}
-                                        sessionDate={s.sessionDate}
-                                        attendances={s.attendances}
-                                        activeMembers={memberOptions}
-                                        canManage={canManage}
-                                    />
+                                    {canManage ? (
+                                        <SessionAttendanceManager
+                                            sessionId={s.id}
+                                            sessionTopic={s.topic}
+                                            sessionDate={s.sessionDate}
+                                            attendances={s.attendances}
+                                            activeMembers={memberOptions}
+                                        />
+                                    ) : (
+                                        <OwnStatus outcome={ownOutcomes.get(s.id)} isOpen={s.isOpen} />
+                                    )}
                                     {canManage && (
                                         <>
                                             {s.isOpen && (
@@ -169,7 +208,9 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                 <TableRow className="bg-muted/40">
                                     <TableHead className="w-[16%]">Tanggal</TableHead>
                                     <TableHead className="w-[28%]">Topik Pertemuan</TableHead>
-                                    <TableHead className="w-[24%]">Kehadiran Peserta</TableHead>
+                                    <TableHead className="w-[24%]">
+                                        {canManage ? 'Kehadiran Peserta' : 'Kehadiran Saya'}
+                                    </TableHead>
                                     <TableHead className="w-[12%]">Status Sesi</TableHead>
                                     {canManage && <TableHead className="w-[20%] text-right">Aksi Sesi</TableHead>}
                                 </TableRow>
@@ -182,14 +223,17 @@ export default async function ClassDetailPage({ params }: { params: Promise<{ cl
                                         </TableCell>
                                         <TableCell className="font-medium">{s.topic}</TableCell>
                                         <TableCell>
-                                            <SessionAttendanceManager
-                                                sessionId={s.id}
-                                                sessionTopic={s.topic}
-                                                sessionDate={s.sessionDate}
-                                                attendances={s.attendances}
-                                                activeMembers={memberOptions}
-                                                canManage={canManage}
-                                            />
+                                            {canManage ? (
+                                                <SessionAttendanceManager
+                                                    sessionId={s.id}
+                                                    sessionTopic={s.topic}
+                                                    sessionDate={s.sessionDate}
+                                                    attendances={s.attendances}
+                                                    activeMembers={memberOptions}
+                                                />
+                                            ) : (
+                                                <OwnStatus outcome={ownOutcomes.get(s.id)} isOpen={s.isOpen} />
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <Badge variant={s.isOpen ? 'default' : 'outline'}>

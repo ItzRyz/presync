@@ -50,7 +50,7 @@ export default async function DashboardPage() {
 
     const [ledgerSummary, latestScans, activeClasses, activityTrends] = await Promise.all([
         getGeneralLedgerSummary(),
-        listRecentAttendanceHistory(5),
+        canScan ? listRecentAttendanceHistory(5) : [],
         listClassesWithDivision(),
         getDashboardMonthlyTrends(12),
     ]);
@@ -122,7 +122,7 @@ export default async function DashboardPage() {
                             variant="ghost"
                             size="icon"
                             className="size-7 rounded-full text-muted-foreground hover:text-foreground"
-                            render={<Link href="/finance/ledger" />}
+                            render={<Link href={canManageCash ? '/finance/ledger' : '/finance'} />}
                         >
                             <MoreVertical className="size-3.5" />
                         </Button>
@@ -189,7 +189,7 @@ export default async function DashboardPage() {
                             variant="ghost"
                             size="icon"
                             className="size-7 rounded-full text-muted-foreground hover:text-foreground"
-                            render={<Link href="/finance/transactions" />}
+                            render={<Link href={canManageCash ? '/finance/transactions' : '/finance'} />}
                         >
                             <ArrowUpRight className="size-3.5" />
                         </Button>
@@ -220,74 +220,76 @@ export default async function DashboardPage() {
                     />
 
                     {/* Recent Activity Table (matching "Recent emails" in reference) */}
-                    <Card className="overflow-hidden rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs">
-                        <CardHeader className="flex flex-row items-center justify-between pb-3">
-                            <div>
-                                <CardTitle className="text-sm font-semibold tracking-tight">
-                                    Aktivitas Presensi Terakhir
-                                </CardTitle>
-                                <CardDescription className="text-xs">
-                                    Catatan kehadiran sesi kelas terkini mahasiswa ISC.
-                                </CardDescription>
-                            </div>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 gap-1 rounded-full text-xs"
-                                render={<Link href="/attendance/history" />}
-                            >
-                                <span>Lihat Semua</span>
-                                <ArrowUpRight className="size-3" />
-                            </Button>
-                        </CardHeader>
-                        <CardContent>
-                            {latestScans.length === 0 ? (
-                                <p className="py-8 text-center text-xs text-muted-foreground">
-                                    Belum ada aktivitas presensi terbaru.
-                                </p>
-                            ) : (
-                                <div className="divide-y divide-border/60">
-                                    {latestScans.map((scan) => (
-                                        <div
-                                            key={scan.id}
-                                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between text-xs"
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-tr from-primary/20 to-primary/10 text-primary font-mono text-[11px] font-bold">
-                                                    {scan.user.fullName.slice(0, 2).toUpperCase()}
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <p className="font-semibold text-foreground truncate">
-                                                        {scan.user.fullName}
-                                                    </p>
-                                                    <p className="text-[11px] text-muted-foreground truncate">
-                                                        {scan.session.class.name} &bull; {scan.session.topic}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-2.5 sm:self-center">
-                                                <Badge
-                                                    variant={
-                                                        scan.status === 'PRESENT'
-                                                            ? 'default'
-                                                            : 'outline'
-                                                    }
-                                                    className="text-[10px] py-0.5"
-                                                >
-                                                    {ATTENDANCE_STATUS_LABELS[scan.status] ??
-                                                        scan.status}
-                                                </Badge>
-                                                <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1">
-                                                    <Clock className="size-3" />
-                                                    {timeFormatter.format(new Date(scan.scannedAt))}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    ))}
+                    {canScan && (
+                        <Card className="overflow-hidden rounded-2xl border-border/60 bg-card/85 backdrop-blur-md shadow-xs">
+                            <CardHeader className="flex flex-row items-center justify-between pb-3">
+                                <div>
+                                    <CardTitle className="text-sm font-semibold tracking-tight">
+                                        Aktivitas Presensi Terakhir
+                                    </CardTitle>
+                                    <CardDescription className="text-xs">
+                                        Catatan kehadiran sesi kelas terkini mahasiswa ISC.
+                                    </CardDescription>
                                 </div>
-                            )}
-                        </CardContent>
-                    </Card>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 gap-1 rounded-full text-xs"
+                                    render={<Link href="/attendance/history" />}
+                                >
+                                    <span>Lihat Semua</span>
+                                    <ArrowUpRight className="size-3" />
+                                </Button>
+                            </CardHeader>
+                            <CardContent>
+                                {latestScans.length === 0 ? (
+                                    <p className="py-8 text-center text-xs text-muted-foreground">
+                                        Belum ada aktivitas presensi terbaru.
+                                    </p>
+                                ) : (
+                                    <div className="divide-y divide-border/60">
+                                        {latestScans.map((scan) => (
+                                            <div
+                                                key={scan.id}
+                                                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between text-xs"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-tr from-primary/20 to-primary/10 text-primary font-mono text-[11px] font-bold">
+                                                        {scan.user.fullName.slice(0, 2).toUpperCase()}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <p className="font-semibold text-foreground truncate">
+                                                            {scan.user.fullName}
+                                                        </p>
+                                                        <p className="text-[11px] text-muted-foreground truncate">
+                                                            {scan.session.class.name} &bull; {scan.session.topic}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2.5 sm:self-center">
+                                                    <Badge
+                                                        variant={
+                                                            scan.status === 'PRESENT'
+                                                                ? 'default'
+                                                                : 'outline'
+                                                        }
+                                                        className="text-[10px] py-0.5"
+                                                    >
+                                                        {ATTENDANCE_STATUS_LABELS[scan.status] ??
+                                                            scan.status}
+                                                    </Badge>
+                                                    <span className="font-mono text-[11px] text-muted-foreground flex items-center gap-1">
+                                                        <Clock className="size-3" />
+                                                        {timeFormatter.format(new Date(scan.scannedAt))}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    )}
                 </div>
 
                 {/* Right Column (4 / 12) */}

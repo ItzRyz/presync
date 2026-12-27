@@ -5,6 +5,13 @@ export const LATE_AFTER_MINUTES = 15;
 
 export type AttendanceOutcome = AttendanceStatus | 'ABSENT';
 
+export const OUTCOME_LABELS: Record<AttendanceOutcome, string> = {
+    PRESENT: 'Hadir',
+    LATE: 'Terlambat',
+    EXCUSED: 'Izin',
+    ABSENT: 'Alfa',
+};
+
 export interface ClassScope {
     divisionId: string;
     batchId: string | null;

@@ -41,7 +41,9 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 | **Dashboard & Profil (Kartu QR/Barcode)** | ✅ | ✅ | ✅ | ✅ |
 | **Lihat Daftar Kelas & Riwayat Presensi** | ✅ | ✅ | ✅ | ✅ |
 | **Buat Kelas, Buka Sesi, & Scan Presensi** | ❌ | ✅ | ❌ | ✅ |
-| **Lihat Ringkasan Kas & Buku Besar** | ✅ | ✅ | ✅ | ✅ |
+| **Lihat Saldo, Pengeluaran, & Pembayaran Sendiri** | ✅ | ✅ | ✅ | ✅ |
+| **Lihat Nama Pembayar, Log Transaksi, & Buku Besar** | ❌ | ❌ | ✅ | ✅ |
+| **Lihat Kehadiran Anggota Lain** | ❌ | ✅ | ❌ | ✅ |
 | **Catat Kas Masuk/Keluar & Iuran Batch** | ❌ | ❌ | ✅ | ✅ |
 | **Panel Admin (Pengguna, Semester, Batch, Audit Log)** | ❌ | ❌ | ❌ | ✅ |
 
@@ -108,8 +110,8 @@ flowchart LR
 
 ### 4. Keuangan (Kas & Iuran)
 Modul keuangan menjaga transparansi dana ISC:
-- **Ringkasan Keuangan (`/finance`)**: Semua anggota dapat memantau total pemasukan, pengeluaran, dan saldo kas pada semester berjalan atau semester arsip.
-- **Buku Besar (`/finance/ledger`)**: Menampilkan rekapitulasi mutasi kas bulanan secara terstruktur.
+- **Kas ISC (`/finance`)**: Semua anggota melihat saldo, total masuk dan keluar per bulan, rincian pengeluaran, dan pembayarannya sendiri. Nama pembayar dan rincian pemasukan hanya terlihat oleh bendahara dan admin.
+- **Buku Besar (`/finance/ledger`)** *(Khusus Bendahara & Admin)*: Menampilkan rekap kas bulanan dan mutasi saldo berjalan.
 - **Catat Transaksi (`/finance/transactions`)** *(Khusus Bendahara & Admin)*: Mencatat kas masuk atau kas keluar beserta keterangan dan tanggal transaksi.
 - **Iuran Batch (`/finance/dues`)** *(Khusus Bendahara & Admin)*: Mencatat status pembayaran iuran anggota per angkatan (*batch*) dan bulan.
 

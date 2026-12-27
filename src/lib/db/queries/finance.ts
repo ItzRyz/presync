@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import { wibMonthKey } from "@/lib/wib";
 import { db } from "../client";
@@ -83,6 +83,54 @@ export async function getGeneralLedgerSummary() {
         currentBalance,
         monthlyRecap,
         recentEntries,
+    };
+}
+
+/**
+ * Data kas untuk anggota: total per bulan, rincian pengeluaran, dan pembayaran milik sendiri.
+ * Pembayaran orang lain hanya ikut dalam total, jadi tidak pernah sampai ke browser.
+ */
+export async function getMemberCashSummary(userId: string) {
+    const [monthRows, expenses, ownPayments] = await Promise.all([
+        db
+            .select({
+                monthKey: sql<string>`to_char(${cashTransactions.transactionDate} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM')`,
+                totalIn: sql<number>`coalesce(sum(${cashTransactions.amount}) filter (where ${cashTransactions.type} = 'IN'), 0)::int`,
+                totalOut: sql<number>`coalesce(sum(${cashTransactions.amount}) filter (where ${cashTransactions.type} = 'OUT'), 0)::int`,
+            })
+            .from(cashTransactions)
+            .groupBy(sql`1`)
+            .orderBy(sql`1`),
+        db.query.cashTransactions.findMany({
+            where: eq(cashTransactions.type, "OUT"),
+            orderBy: desc(cashTransactions.seq),
+            limit: 100,
+            columns: { id: true, category: true, description: true, amount: true, transactionDate: true },
+        }),
+        db.query.cashTransactions.findMany({
+            where: and(eq(cashTransactions.type, "IN"), eq(cashTransactions.memberId, userId)),
+            orderBy: desc(cashTransactions.seq),
+            limit: 100,
+            columns: { id: true, category: true, description: true, amount: true, transactionDate: true },
+            with: { recorder: { columns: { fullName: true } } },
+        }),
+    ]);
+
+    let totalIn = 0;
+    let totalOut = 0;
+    const months = monthRows.map((row) => {
+        totalIn += row.totalIn;
+        totalOut += row.totalOut;
+        return { ...row, closingBalance: totalIn - totalOut };
+    });
+
+    return {
+        totalIn,
+        totalOut,
+        currentBalance: totalIn - totalOut,
+        months: months.reverse(),
+        expenses,
+        ownPayments,
     };
 }
 

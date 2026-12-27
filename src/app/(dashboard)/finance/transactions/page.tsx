@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { listCashTransactions } from '@/lib/db/queries';
-import { requireMenuAccess } from '@/lib/rbac';
+import { requirePayerAccess } from '@/lib/rbac';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,7 +20,7 @@ export default async function FinanceTransactionsPage({
     searchParams: Promise<{ type?: string }>;
 }) {
     await connection();
-    await requireMenuAccess('finance.transactions');
+    await requirePayerAccess('finance.transactions');
 
     const { type } = await searchParams;
     const filterType = type === 'IN' || type === 'OUT' ? type : undefined;

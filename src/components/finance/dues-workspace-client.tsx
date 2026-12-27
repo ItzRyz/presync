@@ -469,8 +469,14 @@ export function DuesWorkspaceClient({
                                 }
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
+                                aria-describedby={txType === 'OUT' ? 'dues-desc-note' : undefined}
                                 required
                             />
+                            {txType === 'OUT' && (
+                                <p id="dues-desc-note" className="text-[11px] text-muted-foreground">
+                                    Terlihat oleh semua anggota. Jangan tulis nama atau data pribadi.
+                                </p>
+                            )}
                         </div>
 
                         {/* Live Balance Preview */}

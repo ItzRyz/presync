@@ -90,6 +90,11 @@ export function hasAnyRole(userRoles: RoleCode[], allowedRoles: RoleCode[]): boo
   return userRoles.some((role) => allowedRoles.includes(role));
 }
 
+/** Hanya bendahara dan admin yang boleh melihat siapa membayar berapa, apa pun izin menunya. */
+export function canSeePayers(user: AuthUserWithRoles): boolean {
+  return hasAnyRole(user.roles, ['ADMIN', 'TREASURER']);
+}
+
 export const getAllowedMenuKeysForUser = cache(
   async (userId: string, userRoleCodes: RoleCode[]): Promise<string[]> => {
     const menus = await getOrSetCache(
@@ -176,5 +181,12 @@ export async function requireMenuAccess(menuKey: string): Promise<AuthUserWithRo
     redirect('/forbidden');
   }
 
+  return user;
+}
+
+/** Halaman kas yang memuat nama pembayar; peran lain diarahkan ke ringkasan kas. */
+export async function requirePayerAccess(menuKey: string): Promise<AuthUserWithRoles> {
+  const user = await requireMenuAccess(menuKey);
+  if (!canSeePayers(user)) redirect('/finance');
   return user;
 }

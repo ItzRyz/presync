@@ -66,7 +66,7 @@ export const DEFAULT_APP_MENUS: DefaultMenuDef[] = [
         href: '/finance/transactions',
         groupKey: 'finance',
         sortOrder: 32,
-        defaultRoles: ['ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBER'],
+        defaultRoles: ['ADMIN', 'TREASURER'],
     },
     {
         key: 'finance.ledger',
@@ -74,7 +74,7 @@ export const DEFAULT_APP_MENUS: DefaultMenuDef[] = [
         href: '/finance/ledger',
         groupKey: 'finance',
         sortOrder: 33,
-        defaultRoles: ['ADMIN', 'CLASS_MANAGER', 'TREASURER', 'MEMBER'],
+        defaultRoles: ['ADMIN', 'TREASURER'],
     },
     {
         key: 'admin.console',

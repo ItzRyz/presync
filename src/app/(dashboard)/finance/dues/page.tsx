@@ -1,6 +1,6 @@
 import { connection } from 'next/server';
 import { getFinanceDuesWorkspaceData } from '@/lib/db/queries';
-import { requireMenuAccess } from '@/lib/rbac';
+import { requirePayerAccess } from '@/lib/rbac';
 import { DuesWorkspaceClient } from '@/components/finance/dues-workspace-client';
 import { isEmailEnabled } from '@/lib/email';
 
@@ -8,7 +8,7 @@ export const instant = false;
 
 export default async function FinanceDuesPage() {
     await connection();
-    await requireMenuAccess('finance.dues');
+    await requirePayerAccess('finance.dues');
 
     const data = await getFinanceDuesWorkspaceData();
     const currentMonthLabel = new Intl.DateTimeFormat('id-ID', {

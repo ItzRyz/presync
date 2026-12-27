@@ -5,10 +5,11 @@ import {
     listBatches,
     listSemesters,
 } from '@/lib/db/queries';
-import { getAllowedMenuKeysForUser, requireMenuAccess } from '@/lib/rbac';
+import { canSeePayers, getAllowedMenuKeysForUser, requireMenuAccess } from '@/lib/rbac';
 import { wibDateKey } from '@/lib/wib';
 import { SemesterBatchFilter } from '@/components/classes/semester-batch-filter';
 import { FinanceDashboardClient } from '@/components/finance/finance-dashboard-client';
+import { MemberCashView } from '@/components/finance/member-cash-view';
 
 export const instant = false;
 
@@ -19,6 +20,8 @@ export default async function FinanceDashboardPage({
 }) {
     await connection();
     const user = await requireMenuAccess('finance.dashboard');
+    if (!canSeePayers(user)) return <MemberCashView user={user} />;
+
     const resolved = await searchParams;
 
     const [allowedMenus, data, activeSemester, semesters, batches] = await Promise.all([

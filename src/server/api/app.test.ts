@@ -351,3 +351,62 @@ describe('scan dan foto', { skip: !url }, () => {
         assert.equal((await view(cookies[1])).status, 200);
     });
 });
+
+describe('privasi anggota', { skip: !url }, () => {
+    const emails = ['uji-privasi-a@test.local', 'uji-privasi-b@test.local'];
+    const ids: string[] = [];
+    let classId = '';
+    const cleanUp = async () => {
+        const { db } = await import('@/lib/db');
+        const { cashTransactions, classes, users } = await import('@/lib/db/schema');
+        if (ids.length) await db.delete(cashTransactions).where(inArray(cashTransactions.recordedBy, ids));
+        if (classId) await db.delete(classes).where(eq(classes.id, classId));
+        await db.delete(users).where(inArray(users.email, emails));
+    };
+
+    before(async () => {
+        await cleanUp();
+        const { db } = await import('@/lib/db');
+        const { attendances, classes, classSessions, divisions } = await import('@/lib/db/schema');
+        const { appendCashEntries } = await import('@/lib/db/cash-ledger');
+        const { createAccount } = await import('@/lib/accounts');
+        const [division] = await db.select().from(divisions);
+        for (const [i, email] of emails.entries()) {
+            ids.push(
+                await db.transaction((tx) =>
+                    createAccount(tx, { email, fullName: `Privasi ${i}`, divisionId: division.id, roleIds: [] })
+                )
+            );
+        }
+        const entry = { recordedBy: ids[0], type: 'IN' as const, category: 'Iuran Kas Rutin' };
+        await db.transaction((tx) =>
+            appendCashEntries(tx, [
+                { ...entry, memberId: ids[0], amount: 11_111, description: 'Bayar sendiri' },
+                { ...entry, memberId: ids[1], amount: 22_222, description: 'Bayar Privasi 1' },
+            ])
+        );
+        [{ id: classId }] = await db
+            .insert(classes)
+            .values({ divisionId: division.id, name: 'Uji', dayOfWeek: 'MONDAY', startTime: '08:00', endTime: '10:00' })
+            .returning();
+        const [session] = await db
+            .insert(classSessions)
+            .values({ classId, topic: 'Uji', sessionDate: wibDateKey(new Date()) })
+            .returning();
+        await db
+            .insert(attendances)
+            .values(ids.map((userId) => ({ sessionId: session.id, userId, scanMethod: 'MANUAL' as const })));
+    });
+    after(cleanUp);
+
+    test('data kas dan kelas untuk anggota tidak memuat orang lain', async () => {
+        const { findClassWithSessions, getMemberCashSummary } = await import('@/lib/db/queries');
+        const cash = await getMemberCashSummary(ids[0]);
+        assert.deepEqual(cash.ownPayments.map((tx) => tx.amount), [11_111]);
+        assert.ok(cash.totalIn >= 33_333);
+        assert.ok(!JSON.stringify(cash).includes('Privasi 1'));
+
+        const cls = await findClassWithSessions(classId, ids[0]);
+        assert.deepEqual(cls!.sessions.flatMap((s) => s.attendances.map((a) => a.user.id)), [ids[0]]);
+    });
+});

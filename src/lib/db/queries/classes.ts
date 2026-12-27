@@ -39,7 +39,8 @@ export async function listClassesWithDivision(filters?: {
     });
 }
 
-export async function findClassWithSessions(classId: string) {
+/** `onlyUserId` membatasi catatan kehadiran ke satu orang, untuk yang tidak mengelola kelas. */
+export async function findClassWithSessions(classId: string, onlyUserId?: string) {
     return db.query.classes.findFirst({
         where: eq(classes.id, classId),
         with: {
@@ -49,6 +50,7 @@ export async function findClassWithSessions(classId: string) {
                 orderBy: desc(classSessions.sessionDate),
                 with: {
                     attendances: {
+                        where: onlyUserId ? eq(attendances.userId, onlyUserId) : undefined,
                         orderBy: desc(attendances.scannedAt),
                         columns: {
                             id: true,

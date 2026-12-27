@@ -7,6 +7,7 @@ import {
     CheckCircle2,
     Clock,
     CreditCard,
+    IdCard,
     Layers,
     MoreVertical,
     ReceiptText,
@@ -24,8 +25,10 @@ import {
 } from '@/lib/db/queries';
 import { getCurrentUserWithRoles, hasAnyRole } from '@/lib/rbac';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/validation/attendance.schema';
+import { greeting } from '@/lib/wib';
 import { ActivityBarChart } from '@/components/dashboard/activity-bar-chart';
 import { GaugeMetric } from '@/components/dashboard/gauge-metric';
+import { MemberHome } from '@/components/dashboard/member-home';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,13 +43,22 @@ const timeFormatter = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta',
 });
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ view?: string }>;
+}) {
     await connection();
     const user = await getCurrentUserWithRoles();
     if (!user) redirect('/login');
 
     const canScan = hasAnyRole(user.roles, ['ADMIN', 'CLASS_MANAGER']);
     const canManageCash = hasAnyRole(user.roles, ['ADMIN', 'TREASURER']);
+
+    const isStaff = canScan || canManageCash;
+    if (!isStaff || (await searchParams).view === 'saya') {
+        return <MemberHome user={user} isStaff={isStaff} />;
+    }
 
     const [ledgerSummary, latestScans, activeClasses, activityTrends] = await Promise.all([
         getGeneralLedgerSummary(),
@@ -59,16 +71,6 @@ export default async function DashboardPage() {
 
     const { attendance } = activityTrends;
 
-    // Compute greeting based on local time
-    const currentHour = new Date().getHours();
-    const greetingTime =
-        currentHour < 11
-            ? 'Selamat Pagi'
-            : currentHour < 15
-              ? 'Selamat Siang'
-              : currentHour < 18
-                ? 'Selamat Sore'
-                : 'Selamat Malam';
     const firstName = user.fullName.split(' ')[0];
 
     return (
@@ -77,7 +79,7 @@ export default async function DashboardPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                        {greetingTime}, {firstName}!
+                        {greeting()}, {firstName}!
                     </h1>
                     <p className="text-xs text-muted-foreground mt-0.5">
                         {user.division?.name ?? 'Informatics Study Club'} &bull; ID Anggota:{' '}
@@ -86,6 +88,15 @@ export default async function DashboardPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full gap-1.5 shadow-2xs"
+                        render={<Link href="/dashboard?view=saya" />}
+                    >
+                        <IdCard className="size-4 text-primary" />
+                        <span>Beranda saya</span>
+                    </Button>
                     {canScan && (
                         <Button
                             size="sm"

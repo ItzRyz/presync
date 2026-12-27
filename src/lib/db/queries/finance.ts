@@ -1,8 +1,9 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
+import { computeDues, DUES_CATEGORY, type DuesStatus } from "@/lib/dues";
 import { wibMonthKey } from "@/lib/wib";
 import { db } from "../client";
-import { cashTransactions, divisions, users } from "../schema";
+import { cashTransactions, divisions, duesMonths, users } from "../schema";
 
 export async function listCashTransactions(typeFilter?: "IN" | "OUT") {
     return db.query.cashTransactions.findMany({
@@ -86,6 +87,39 @@ export async function getGeneralLedgerSummary() {
     };
 }
 
+export async function listDuesCharges() {
+    return db.select().from(duesMonths).orderBy(asc(duesMonths.month));
+}
+
+/** Status iuran per anggota aktif, atau satu anggota saja. */
+export async function loadDuesStatuses(userId?: string): Promise<Map<string, DuesStatus>> {
+    const [charges, members] = await Promise.all([
+        listDuesCharges(),
+        db
+            .select({
+                id: users.id,
+                createdAt: users.createdAt,
+                paid: sql<number>`coalesce(sum(${cashTransactions.amount}), 0)::int`,
+            })
+            .from(users)
+            .leftJoin(
+                cashTransactions,
+                and(
+                    eq(cashTransactions.memberId, users.id),
+                    eq(cashTransactions.type, "IN"),
+                    eq(cashTransactions.category, DUES_CATEGORY)
+                )
+            )
+            .where(and(eq(users.isActive, true), userId ? eq(users.id, userId) : undefined))
+            .groupBy(users.id),
+    ]);
+
+    const currentMonth = wibMonthKey(new Date());
+    return new Map(
+        members.map((m) => [m.id, computeDues(charges, wibMonthKey(m.createdAt), m.paid, currentMonth)])
+    );
+}
+
 /**
  * Data kas untuk anggota: total per bulan, rincian pengeluaran, dan pembayaran milik sendiri.
  * Pembayaran orang lain hanya ikut dalam total, jadi tidak pernah sampai ke browser.
@@ -151,7 +185,7 @@ export type FinanceDashboardTransaction = {
 };
 
 export async function getFinanceDashboardData() {
-    const [txRows, activeMembersResult] = await Promise.all([
+    const [txRows, duesStatuses] = await Promise.all([
         db
             .select({
                 id: cashTransactions.id,
@@ -171,14 +205,11 @@ export async function getFinanceDashboardData() {
             .from(cashTransactions)
             .leftJoin(users, eq(cashTransactions.memberId, users.id))
             .orderBy(asc(cashTransactions.seq)),
-        db
-            .select({ count: sql<number>`count(*)::int` })
-            .from(users)
-            .where(eq(users.isActive, true)),
+        loadDuesStatuses(),
     ]);
 
     const currentBalance = txRows.length > 0 ? txRows[txRows.length - 1].balanceAfter : 0;
-    const totalActiveMembers = activeMembersResult[0]?.count ?? 0;
+    const billed = [...duesStatuses.values()].filter((d) => d.state !== "NOT_BILLED");
 
     const transactions: FinanceDashboardTransaction[] = txRows.map((row) => ({
         id: row.id,
@@ -198,7 +229,8 @@ export async function getFinanceDashboardData() {
 
     return {
         currentBalance,
-        totalActiveMembers,
+        duesBilledCount: billed.length,
+        duesPaidCount: billed.filter((d) => d.state === "PAID").length,
         transactions,
     };
 }
@@ -208,9 +240,8 @@ export type MemberDuesStatusRow = {
     fullName: string;
     barcodeId: string;
     divisionName: string | null;
-    paidAmountThisMonth: number;
-    paidCountThisMonth: number;
-    lastPaidAt: string | null;
+    duesState: DuesStatus["state"];
+    duesOwed: number;
 };
 
 export type RecentDuesTransactionRow = {
@@ -230,7 +261,9 @@ export type RecentDuesTransactionRow = {
 export async function getFinanceDuesWorkspaceData() {
     const currentMonth = wibMonthKey(new Date());
 
-    const [activeMembers, allUsersRows, txRows] = await Promise.all([
+    const [duesStatuses, charges, activeMembers, allUsersRows, txRows] = await Promise.all([
+        loadDuesStatuses(),
+        listDuesCharges(),
         db
             .select({
                 id: users.id,
@@ -277,31 +310,12 @@ export async function getFinanceDuesWorkspaceData() {
     let thisMonthOut = 0;
     let thisMonthTxCount = 0;
 
-    const memberPaidMap = new Map<
-        string,
-        { amount: number; count: number; lastPaidAt: string | null }
-    >();
-
     for (const row of txRows) {
         const d = new Date(row.transactionDate);
         if (wibMonthKey(d) === currentMonth) {
             thisMonthTxCount += 1;
             if (row.type === "IN") {
                 thisMonthIn += row.amount;
-                if (row.memberId) {
-                    const prev = memberPaidMap.get(row.memberId) ?? {
-                        amount: 0,
-                        count: 0,
-                        lastPaidAt: null,
-                    };
-                    prev.amount += row.amount;
-                    prev.count += 1;
-                    const iso = d.toISOString();
-                    if (!prev.lastPaidAt || iso > prev.lastPaidAt) {
-                        prev.lastPaidAt = iso;
-                    }
-                    memberPaidMap.set(row.memberId, prev);
-                }
             } else {
                 thisMonthOut += row.amount;
             }
@@ -309,15 +323,14 @@ export async function getFinanceDuesWorkspaceData() {
     }
 
     const members: MemberDuesStatusRow[] = activeMembers.map((m) => {
-        const paid = memberPaidMap.get(m.id);
+        const dues = duesStatuses.get(m.id);
         return {
             id: m.id,
             fullName: m.fullName,
             barcodeId: m.barcodeId,
             divisionName: m.divisionName ?? null,
-            paidAmountThisMonth: paid?.amount ?? 0,
-            paidCountThisMonth: paid?.count ?? 0,
-            lastPaidAt: paid?.lastPaidAt ?? null,
+            duesState: dues?.state ?? "NOT_BILLED",
+            duesOwed: dues?.owed ?? 0,
         };
     });
 
@@ -345,6 +358,8 @@ export async function getFinanceDuesWorkspaceData() {
         thisMonthOut,
         thisMonthTxCount,
         members,
+        charges,
+        currentCharge: charges.find((c) => c.month === currentMonth)?.amount ?? null,
         recentTransactions,
     };
 }

@@ -42,7 +42,8 @@ type CategoryFilter = 'ALL' | 'IN' | 'OUT';
 
 interface FinanceDashboardClientProps {
     currentBalance: number;
-    totalActiveMembers: number;
+    duesPaidCount: number;
+    duesBilledCount: number;
     transactions: FinanceDashboardTransaction[];
     canManageFinance: boolean;
     referenceDateIso: string;
@@ -96,7 +97,8 @@ const formatDateShort = (iso: string) =>
 
 export function FinanceDashboardClient({
     currentBalance,
-    totalActiveMembers,
+    duesPaidCount,
+    duesBilledCount,
     transactions,
     canManageFinance,
     referenceDateIso,
@@ -225,28 +227,7 @@ export function FinanceDashboardClient({
             }));
     }, [filteredTransactions, catFilter]);
 
-    // Current month member dues compliance gauge
-    const duesCompliance = useMemo(() => {
-        const refMonth = wibMonthKey(referenceDate);
-        const paidMemberIds = new Set<string>();
-
-        for (const tx of transactions) {
-            if (tx.type !== 'IN' || !tx.memberId) continue;
-            if (wibMonthKey(tx.transactionDate) === refMonth) {
-                paidMemberIds.add(tx.memberId);
-            }
-        }
-
-        const paidCount = paidMemberIds.size;
-        const pct = totalActiveMembers > 0 ? Math.min(100, Math.round((paidCount / totalActiveMembers) * 100)) : 0;
-
-        return {
-            paidCount,
-            totalActiveMembers,
-            pct,
-            chartData: [{ name: 'Iuran', value: pct, fill: '#6d5ae6' }],
-        };
-    }, [transactions, totalActiveMembers, referenceDate]);
+    const duesPct = duesBilledCount > 0 ? Math.round((duesPaidCount / duesBilledCount) * 100) : 0;
 
     const recentTransactions = useMemo(
         () => [...filteredTransactions].reverse().slice(0, 6),
@@ -658,7 +639,7 @@ export function FinanceDashboardClient({
                             </div>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            Anggota aktif yang sudah menyetor kas bulan berjalan
+                            Anggota yang lunas sampai bulan ini, dari yang ditagih
                         </p>
                     </div>
 
@@ -670,7 +651,7 @@ export function FinanceDashboardClient({
                                 <RadialBarChart
                                     innerRadius="72%"
                                     outerRadius="100%"
-                                    data={duesCompliance.chartData}
+                                    data={[{ name: 'Iuran', value: duesPct, fill: '#6d5ae6' }]}
                                     startAngle={210}
                                     endAngle={-30}
                                 >
@@ -684,10 +665,10 @@ export function FinanceDashboardClient({
                         )}
                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-3">
                             <span className="font-mono text-3xl font-bold text-foreground">
-                                {duesCompliance.pct}%
+                                {duesPct}%
                             </span>
                             <span className="text-[11px] text-muted-foreground">
-                                {duesCompliance.paidCount} / {duesCompliance.totalActiveMembers} anggota
+                                {duesPaidCount} / {duesBilledCount} anggota
                             </span>
                         </div>
                     </div>

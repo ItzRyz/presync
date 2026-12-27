@@ -1,17 +1,20 @@
-import { getMemberCashSummary } from '@/lib/db/queries';
+import { getMemberCashSummary, loadDuesStatuses } from '@/lib/db/queries';
+import { duesMonthLabel, monthName } from '@/lib/dues';
 import type { AuthUserWithRoles } from '@/lib/rbac';
 import { PrintableReceiptDialog } from '@/components/finance/printable-receipt-dialog';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
-const monthFormatter = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const rupiah = (value: number) => `${value < 0 ? '-' : ''}Rp ${Math.abs(value).toLocaleString('id-ID')}`;
 
 /** Halaman kas untuk anggota dan pengelola kelas: tanpa nama pembayar dan rincian pemasukan. */
 export async function MemberCashView({ user }: { user: AuthUserWithRoles }) {
-    const { currentBalance, totalIn, totalOut, months, expenses, ownPayments } =
-        await getMemberCashSummary(user.id);
+    const [{ currentBalance, totalIn, totalOut, months, expenses, ownPayments }, duesStatuses] =
+        await Promise.all([getMemberCashSummary(user.id), loadDuesStatuses(user.id)]);
+    const dues = duesStatuses.get(user.id);
+    // Bulan mendatang hanya ditampilkan jika sudah dibayar di muka.
+    const duesMonths = dues?.months.filter((m) => m.month <= dues.currentMonth || m.paid > 0) ?? [];
 
     return (
         <div className="grid gap-6">
@@ -34,6 +37,22 @@ export async function MemberCashView({ user }: { user: AuthUserWithRoles }) {
                     </Card>
                 ))}
             </dl>
+
+            {duesMonths.length > 0 && (
+                <section className="grid gap-2.5">
+                    <h2 className="font-heading text-base font-semibold">Iuran saya</h2>
+                    <ul className="divide-y divide-border rounded-xl border border-border bg-card px-4">
+                        {[...duesMonths].reverse().map((m) => (
+                            <li key={m.month} className="flex justify-between gap-3 py-3 text-sm">
+                                <span className="font-medium">{monthName(m.month)}</span>
+                                <span className={m.paid < m.amount ? 'text-destructive' : 'text-muted-foreground'}>
+                                    {duesMonthLabel(m)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
             <section className="grid gap-2.5">
                 <h2 className="font-heading text-base font-semibold">Pembayaran saya</h2>
@@ -113,7 +132,7 @@ export async function MemberCashView({ user }: { user: AuthUserWithRoles }) {
                             ) : (
                                 months.map((m) => (
                                     <TableRow key={m.monthKey}>
-                                        <TableCell>{monthFormatter.format(new Date(`${m.monthKey}-01`))}</TableCell>
+                                        <TableCell>{monthName(m.monthKey)}</TableCell>
                                         <TableCell className="text-right font-mono">{rupiah(m.totalIn)}</TableCell>
                                         <TableCell className="text-right font-mono">{rupiah(m.totalOut)}</TableCell>
                                         <TableCell className="text-right font-mono">

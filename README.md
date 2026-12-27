@@ -73,7 +73,7 @@ Setiap akun memiliki satu atau lebih peran (*role*) sesuai tugasnya di ISC:
 ## Panduan Fitur Utama
 
 ### 1. Dashboard
-Halaman **Dashboard** menampilkan ringkasan aktivitas Anda pada **Semester Aktif** saat ini, termasuk ringkasan kehadiran dan informasi kas organisasi secara sekilas.
+Anggota melihat beranda pribadi: kartu QR/Barcode, status iuran, kehadiran semester ini, dan jadwal kelasnya. Pengurus melihat ringkasan organisasi, dan tombol **Beranda saya** membuka beranda pribadi mereka.
 
 ---
 
@@ -113,7 +113,11 @@ Modul keuangan menjaga transparansi dana ISC:
 - **Kas ISC (`/finance`)**: Semua anggota melihat saldo, total masuk dan keluar per bulan, rincian pengeluaran, dan pembayarannya sendiri. Nama pembayar dan rincian pemasukan hanya terlihat oleh bendahara dan admin.
 - **Buku Besar (`/finance/ledger`)** *(Khusus Bendahara & Admin)*: Menampilkan rekap kas bulanan dan mutasi saldo berjalan.
 - **Catat Transaksi (`/finance/transactions`)** *(Khusus Bendahara & Admin)*: Mencatat kas masuk atau kas keluar beserta keterangan dan tanggal transaksi.
-- **Iuran Batch (`/finance/dues`)** *(Khusus Bendahara & Admin)*: Mencatat status pembayaran iuran anggota per angkatan (*batch*) dan bulan.
+- **Iuran (`/finance/dues`)** *(Khusus Bendahara & Admin)*: Mencatat iuran, satu per satu atau massal, dan memantau siapa yang belum lunas.
+  1. Setiap awal semester, buka **Atur Tarif Iuran**, centang bulan yang ditagih, dan isi nominalnya. Bulan yang tidak dicentang tidak ditagih.
+  2. Anggota ditagih mulai bulan akunnya dibuat. Hanya kategori **Iuran Kas Rutin** atas nama anggota yang dihitung; donasi tidak.
+  3. Uang menutup bulan tertua dulu, jadi cicilan, tunggakan, dan bayar di muka terhitung otomatis.
+  4. **Catat Lunas** mencatat seluruh kekurangan anggota, termasuk tunggakan. Pencatatan massal memakai satu nominal untuk semua yang dipilih.
 
 ---
 

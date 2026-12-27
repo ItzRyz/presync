@@ -383,6 +383,7 @@ describe('privasi anggota', { skip: !url }, () => {
             appendCashEntries(tx, [
                 { ...entry, memberId: ids[0], amount: 11_111, description: 'Bayar sendiri' },
                 { ...entry, memberId: ids[1], amount: 22_222, description: 'Bayar Privasi 1' },
+                { ...entry, memberId: ids[0], amount: 33_333, category: 'Donasi / Sponsor', description: 'Donasi' },
             ])
         );
         [{ id: classId }] = await db
@@ -402,11 +403,40 @@ describe('privasi anggota', { skip: !url }, () => {
     test('data kas dan kelas untuk anggota tidak memuat orang lain', async () => {
         const { findClassWithSessions, getMemberCashSummary } = await import('@/lib/db/queries');
         const cash = await getMemberCashSummary(ids[0]);
-        assert.deepEqual(cash.ownPayments.map((tx) => tx.amount), [11_111]);
-        assert.ok(cash.totalIn >= 33_333);
+        assert.deepEqual(cash.ownPayments.map((tx) => tx.amount), [33_333, 11_111]);
+        assert.ok(cash.totalIn >= 66_666);
         assert.ok(!JSON.stringify(cash).includes('Privasi 1'));
 
         const cls = await findClassWithSessions(classId, ids[0]);
         assert.deepEqual(cls!.sessions.flatMap((s) => s.attendances.map((a) => a.user.id)), [ids[0]]);
+    });
+
+    test('tarif hanya untuk bulan semester itu, dan donasi tidak dihitung sebagai iuran', async () => {
+        const { db } = await import('@/lib/db');
+        const { duesMonths, semesters } = await import('@/lib/db/schema');
+        const { loadDuesStatuses } = await import('@/lib/db/queries');
+        const { setDuesCharges } = await import('@/server/services/finance');
+        const actor = { id: ids[0], fullName: 'Privasi 0', email: emails[0] } as Parameters<typeof setDuesCharges>[0];
+        const month = wibDateKey(new Date()).slice(0, 7);
+        const [semester] = await db
+            .insert(semesters)
+            .values({ code: 'uji-iuran', name: 'Uji', startDate: `${month}-01`, endDate: `${month}-28` })
+            .returning();
+        const before = await db.select().from(duesMonths).where(eq(duesMonths.month, month));
+        const set = (charges: { month: string; amount: number }[]) =>
+            setDuesCharges(actor, { semesterId: semester.id, charges });
+        try {
+            assert.equal((await set([{ month: '2020-01', amount: 20_000 }])).success, false);
+            assert.equal((await set([{ month, amount: 20_000 }])).success, true);
+            const statuses = await loadDuesStatuses();
+            assert.equal(statuses.get(ids[0])!.owed, 8_889);
+            assert.equal(statuses.get(ids[1])!.prepaid, 2_222);
+
+            assert.equal((await set([])).success, true);
+            assert.equal((await loadDuesStatuses(ids[0])).get(ids[0])!.current, null);
+        } finally {
+            if (before.length) await db.insert(duesMonths).values(before).onConflictDoNothing();
+            await db.delete(semesters).where(eq(semesters.id, semester.id));
+        }
     });
 });

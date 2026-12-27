@@ -1,11 +1,16 @@
-import { inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { users } from '@/lib/db/schema';
+import { duesMonths, semesters, users } from '@/lib/db/schema';
+import { monthsBetween } from '@/lib/dues';
 import { sendEmails } from '@/lib/email';
 import { appendCashEntries } from '@/lib/db/cash-ledger';
 import { recordAuditLog } from '@/lib/audit';
 import { getActiveSemester } from '@/lib/db/queries/semesters';
-import type { RecordBatchDuesInput, RecordCashTransactionInput } from '@/lib/validation/finance.schema';
+import type {
+    RecordBatchDuesInput,
+    RecordCashTransactionInput,
+    SetDuesChargesInput,
+} from '@/lib/validation/finance.schema';
 import type { ActionResponse, Actor } from './types';
 
 
@@ -139,4 +144,43 @@ export async function recordBatchDues(
         success: true,
         message: `Berhasil mencatat ${uniqueMemberIds.length} iuran anggota (Total +Rp ${totalAmount.toLocaleString('id-ID')}).${receipt}`,
     };
+}
+
+/** Mengganti tarif semua bulan dalam satu semester; bulan yang tidak dikirim menjadi tidak ditagih. */
+export async function setDuesCharges(
+    operator: Actor,
+    { semesterId, charges }: SetDuesChargesInput
+): Promise<ActionResponse> {
+    const [semester] = await db.select().from(semesters).where(eq(semesters.id, semesterId)).limit(1);
+    if (!semester) return { success: false, message: 'Semester tidak ditemukan.' };
+
+    const months = monthsBetween(semester.startDate, semester.endDate);
+    if (charges.some((c) => !months.includes(c.month))) {
+        return { success: false, message: 'Ada bulan di luar semester ini. Muat ulang halaman, lalu coba lagi.' };
+    }
+
+    const before = await db.transaction(async (tx) => {
+        const previous = await tx
+            .select()
+            .from(duesMonths)
+            .where(inArray(duesMonths.month, months))
+            .orderBy(asc(duesMonths.month))
+            .for('update');
+        await tx.delete(duesMonths).where(inArray(duesMonths.month, months));
+        if (charges.length > 0) await tx.insert(duesMonths).values(charges);
+        return previous;
+    });
+
+    await recordAuditLog({
+        actor: { id: operator.id, name: operator.fullName, email: operator.email },
+        module: 'FINANCE',
+        action: 'UPDATE',
+        entityType: 'dues_charges',
+        entityId: semesterId,
+        summary: `Mengubah tarif iuran semester "${semester.name}" (${charges.length} bulan ditagih)`,
+        beforeData: { charges: before },
+        afterData: { charges },
+    });
+
+    return { success: true, message: `Tarif iuran ${semester.name} disimpan.` };
 }

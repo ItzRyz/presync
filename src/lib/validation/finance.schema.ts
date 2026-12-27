@@ -44,4 +44,25 @@ export const recordBatchDuesSchema = z.object({
     sendReceipt: sendReceiptSchema,
 });
 
+export const setDuesChargesSchema = z.object({
+    semesterId: z.uuid({ message: 'Semester tidak valid' }),
+    charges: z
+        .array(
+            z.object({
+                month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Bulan tidak valid' }),
+                amount: z
+                    .number({ message: 'Tarif harus berupa angka' })
+                    .int({ message: 'Tarif harus bilangan bulat' })
+                    .positive({ message: 'Tarif harus lebih dari Rp 0' })
+                    .max(10_000_000, { message: 'Tarif melebihi batas maksimum' }),
+            })
+        )
+        .max(24)
+        .refine((charges) => new Set(charges.map((c) => c.month)).size === charges.length, {
+            message: 'Bulan tidak boleh ganda',
+        }),
+});
+
+export type SetDuesChargesInput = z.infer<typeof setDuesChargesSchema>;
+
 export type RecordBatchDuesInput = z.infer<typeof recordBatchDuesSchema>;

@@ -348,6 +348,13 @@ export const cashTransactions = pgTable(
 );
 
 
+// Tarif iuran per bulan (YYYY-MM). Bulan tanpa baris tidak ditagih.
+export const duesMonths = pgTable('dues_months', {
+  month: varchar('month', { length: 7 }).primaryKey(),
+  amount: integer('amount').notNull(),
+});
+
+
 // =========================================================
 // 6. DRIZZLE RELATIONS
 // =========================================================

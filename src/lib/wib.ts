@@ -7,3 +7,11 @@ export function wibDateKey(date: Date | string): string {
 export function wibMonthKey(date: Date | string): string {
     return wibDateKey(date).slice(0, 7);
 }
+
+/** Sapaan menurut jam WIB, apa pun zona waktu server. */
+export function greeting(now = new Date()): string {
+    const hour = (now.getUTCHours() + 7) % 24;
+    if (hour < 11) return 'Selamat Pagi';
+    if (hour < 15) return 'Selamat Siang';
+    return hour < 18 ? 'Selamat Sore' : 'Selamat Malam';
+}

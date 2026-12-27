@@ -20,7 +20,9 @@ import {
 } from 'lucide-react';
 import { api, useMutate } from '@/lib/api-client';
 import type { MemberDuesStatusRow, RecentDuesTransactionRow } from '@/lib/db/queries/finance';
+import { DUES_CATEGORY, duesLabel, type DuesCharge } from '@/lib/dues';
 import { CASH_CATEGORIES } from '@/lib/validation/finance.schema';
+import { DuesChargesDialog, type DuesSemester } from '@/components/finance/dues-charges-dialog';
 import { PrintableReceiptDialog } from '@/components/finance/printable-receipt-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,6 +45,10 @@ interface DuesWorkspaceClientProps {
     thisMonthOut: number;
     thisMonthTxCount: number;
     members: MemberDuesStatusRow[];
+    charges: DuesCharge[];
+    /** Tarif bulan berjalan, atau null jika tidak ditagih. */
+    currentCharge: number | null;
+    semesters: DuesSemester[];
     recentTransactions: RecentDuesTransactionRow[];
     currentMonthLabel: string;
     canEmailReceipts: boolean;
@@ -73,20 +79,24 @@ export function DuesWorkspaceClient({
     thisMonthOut,
     thisMonthTxCount,
     members,
+    charges,
+    currentCharge,
+    semesters,
     recentTransactions,
     currentMonthLabel,
     canEmailReceipts,
 }: DuesWorkspaceClientProps) {
     const mutate = useMutate();
+    const defaultAmount = currentCharge ? String(currentCharge) : '';
     const [isPending, startTransition] = useTransition();
     const [sendReceipt, setSendReceipt] = useState(false);
     const [sendBatchReceipts, setSendBatchReceipts] = useState(false);
 
     // Left Form State
     const [txType, setTxType] = useState<'IN' | 'OUT'>('IN');
-    const [category, setCategory] = useState<string>(CASH_CATEGORIES.IN[0]);
+    const [category, setCategory] = useState<string>(DUES_CATEGORY);
     const [memberId, setMemberId] = useState<string>('');
-    const [amountStr, setAmountStr] = useState<string>('10000');
+    const [amountStr, setAmountStr] = useState<string>(defaultAmount);
     const [description, setDescription] = useState<string>(`Iuran kas ${currentMonthLabel}`);
 
     // Right Panel State
@@ -96,7 +106,7 @@ export function DuesWorkspaceClient({
 
     // Batch Selection State
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const [batchAmountStr, setBatchAmountStr] = useState<string>('10000');
+    const [batchAmountStr, setBatchAmountStr] = useState<string>(defaultAmount);
     const [batchDesc, setBatchDesc] = useState<string>(`Iuran kas ${currentMonthLabel}`);
 
     const parsedAmount = Math.max(0, Number.parseInt(amountStr || '0', 10) || 0);
@@ -112,18 +122,15 @@ export function DuesWorkspaceClient({
         return Array.from(set).sort();
     }, [members]);
 
-    const paidMembersCount = useMemo(
-        () => members.filter((m) => m.paidAmountThisMonth > 0).length,
-        [members]
-    );
-    const compliancePct =
-        members.length > 0 ? Math.round((paidMembersCount / members.length) * 100) : 0;
+    const billedCount = members.filter((m) => m.duesState !== 'NOT_BILLED').length;
+    const paidMembersCount = members.filter((m) => m.duesState === 'PAID').length;
+    const compliancePct = billedCount > 0 ? Math.round((paidMembersCount / billedCount) * 100) : 0;
 
     const filteredMembers = useMemo(() => {
         const q = search.trim().toLowerCase();
         return members.filter((m) => {
-            if (statusFilter === 'PAID' && m.paidAmountThisMonth <= 0) return false;
-            if (statusFilter === 'UNPAID' && m.paidAmountThisMonth > 0) return false;
+            if (statusFilter === 'PAID' && m.duesState !== 'PAID') return false;
+            if (statusFilter === 'UNPAID' && m.duesOwed === 0) return false;
             if (divisionFilter !== 'ALL' && m.divisionName !== divisionFilter) return false;
             if (!q) return true;
             return (
@@ -141,7 +148,7 @@ export function DuesWorkspaceClient({
             setMemberId('');
             setDescription('');
         } else {
-            setAmountStr('10000');
+            setAmountStr(defaultAmount);
             setDescription(`Iuran kas ${currentMonthLabel}`);
         }
     };
@@ -177,6 +184,7 @@ export function DuesWorkspaceClient({
                     setDescription('');
                 } else {
                     setMemberId('');
+                    setAmountStr(defaultAmount);
                 }
             } else {
                 toast.error(res.message);
@@ -184,12 +192,18 @@ export function DuesWorkspaceClient({
         });
     };
 
+    const selectMember = (id: string) => {
+        setMemberId(id);
+        const owed = members.find((m) => m.id === id)?.duesOwed;
+        if (owed && category === DUES_CATEGORY) setAmountStr(String(owed));
+    };
+
     const handleFillToForm = (member: MemberDuesStatusRow) => {
         setTxType('IN');
-        setCategory(CASH_CATEGORIES.IN[0]);
+        setCategory(DUES_CATEGORY);
         setMemberId(member.id);
-        setAmountStr('10000');
-        setDescription(`Iuran kas ${currentMonthLabel} - ${member.fullName}`);
+        setAmountStr(member.duesOwed > 0 ? String(member.duesOwed) : defaultAmount);
+        setDescription(`Iuran kas ${currentMonthLabel}`);
         toast.info(`Data ${member.fullName} dimuat ke form.`);
     };
 
@@ -199,15 +213,15 @@ export function DuesWorkspaceClient({
                 api.finance.transactions.$post({
                     json: {
                         type: 'IN',
-                        category: CASH_CATEGORIES.IN[0],
+                        category: DUES_CATEGORY,
                         memberId: member.id,
-                        amount: 10000,
+                        amount: member.duesOwed,
                         description: `Iuran kas ${currentMonthLabel}`,
                     },
                 })
             );
             if (res.success) {
-                toast.success(`${member.fullName} tercatat lunas (+Rp 10.000).`);
+                toast.success(`${member.fullName} tercatat lunas (+${formatRupiah(member.duesOwed)}).`);
             } else {
                 toast.error(res.message);
             }
@@ -222,7 +236,7 @@ export function DuesWorkspaceClient({
 
     const selectAllVisibleUnpaid = () => {
         const unpaidVisible = filteredMembers
-            .filter((m) => m.paidAmountThisMonth <= 0)
+            .filter((m) => m.duesOwed > 0)
             .map((m) => m.id);
         setSelectedIds(unpaidVisible);
     };
@@ -232,7 +246,7 @@ export function DuesWorkspaceClient({
         startTransition(async () => {
             const res = await mutate(api.finance.dues.$post({ json: {
                 memberIds: selectedIds,
-                category: CASH_CATEGORIES.IN[0],
+                category: DUES_CATEGORY,
                 amount: batchAmount,
                 description: batchDesc,
                 sendReceipt: sendBatchReceipts,
@@ -263,6 +277,7 @@ export function DuesWorkspaceClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <DuesChargesDialog semesters={semesters} charges={charges} />
                     <Button render={<Link href="/finance" />} variant="outline" size="sm" className="gap-1.5 rounded-full">
                         <BarChart3 className="size-3.5" />
                         Dashboard Keuangan
@@ -273,6 +288,12 @@ export function DuesWorkspaceClient({
                     </Button>
                 </div>
             </div>
+
+            {currentCharge === null && (
+                <p role="status" className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+                    {currentMonthLabel} belum diberi tarif, jadi tidak ditagih. Gunakan Atur Tarif Iuran jika bulan ini seharusnya ditagih.
+                </p>
+            )}
 
             {/* 4 KPI Summary Cards */}
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -336,9 +357,9 @@ export function DuesWorkspaceClient({
                     </div>
                     <div className="mt-3">
                         <p className="font-mono text-2xl font-bold text-foreground">
-                            {paidMembersCount}/{members.length}
+                            {paidMembersCount}/{billedCount}
                         </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">Anggota Lunas {currentMonthLabel}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">Anggota lunas sampai {currentMonthLabel}</p>
                     </div>
                 </Card>
             </div>
@@ -408,7 +429,7 @@ export function DuesWorkspaceClient({
                         {txType === 'IN' && (
                             <div className="grid gap-1.5">
                                 <Label>Anggota Pembayar (Opsional)</Label>
-                                <Select value={memberId} onValueChange={(v) => setMemberId(v ?? '')}>
+                                <Select value={memberId} onValueChange={(v) => selectMember(v ?? '')}>
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Pilih anggota atau kosongkan untuk umum" />
                                     </SelectTrigger>
@@ -541,7 +562,7 @@ export function DuesWorkspaceClient({
                             <TabsList className="w-fit">
                                 <TabsTrigger value="checklist" className="gap-1.5">
                                     <Users className="size-3.5" />
-                                    Status Iuran ({paidMembersCount}/{members.length})
+                                    Status Iuran ({paidMembersCount}/{billedCount})
                                 </TabsTrigger>
                                 <TabsTrigger value="recent" className="gap-1.5">
                                     <ReceiptText className="size-3.5" />
@@ -621,8 +642,8 @@ export function DuesWorkspaceClient({
                                                 {mode === 'ALL'
                                                     ? 'Semua'
                                                     : mode === 'UNPAID'
-                                                      ? 'Belum Bayar'
-                                                      : 'Sudah Bayar'}
+                                                      ? 'Belum Lunas'
+                                                      : 'Lunas'}
                                             </button>
                                         ))}
                                     </div>
@@ -634,7 +655,7 @@ export function DuesWorkspaceClient({
                                         onClick={selectAllVisibleUnpaid}
                                         className="text-xs text-primary"
                                     >
-                                        Pilih Semua Belum Bayar
+                                        Pilih Semua Belum Lunas
                                     </Button>
                                 </div>
 
@@ -704,7 +725,7 @@ export function DuesWorkspaceClient({
                                     </div>
                                 ) : (
                                     filteredMembers.map((member) => {
-                                        const isPaid = member.paidAmountThisMonth > 0;
+                                        const isPaid = member.duesState === 'PAID';
                                         const isChecked = selectedIds.includes(member.id);
                                         return (
                                             <div
@@ -743,7 +764,7 @@ export function DuesWorkspaceClient({
                                                             className="gap-1 bg-emerald-500/15 font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
                                                         >
                                                             <CheckCircle2 className="size-3" />
-                                                            {formatRupiah(member.paidAmountThisMonth)}
+                                                            Lunas
                                                         </Badge>
                                                     ) : (
                                                         <Badge
@@ -751,7 +772,7 @@ export function DuesWorkspaceClient({
                                                             className="gap-1 text-[11px] text-amber-600 dark:text-amber-400"
                                                         >
                                                             <Clock className="size-3" />
-                                                            Belum Bayar
+                                                            {duesLabel(member.duesState, member.duesOwed)}
                                                         </Badge>
                                                     )}
 
@@ -764,7 +785,7 @@ export function DuesWorkspaceClient({
                                                         Isi ke Form
                                                     </Button>
 
-                                                    {!isPaid && (
+                                                    {member.duesOwed > 0 && (
                                                         <Button
                                                             type="button"
                                                             size="xs"

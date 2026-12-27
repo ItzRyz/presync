@@ -118,7 +118,8 @@ export default async function FinanceDashboardPage({
 
             <FinanceDashboardClient
                 currentBalance={data.currentBalance}
-                totalActiveMembers={data.totalActiveMembers}
+                duesPaidCount={data.duesPaidCount}
+                duesBilledCount={data.duesBilledCount}
                 transactions={filteredTransactions}
                 canManageFinance={canManageFinance}
                 referenceDateIso={new Date().toISOString()}

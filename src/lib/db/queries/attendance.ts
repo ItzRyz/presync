@@ -23,11 +23,11 @@ const historyRelations = {
     user: { columns: { fullName: true, barcodeId: true, batch: true, batchId: true } },
 } as const;
 
-export async function listAttendanceHistoryForUser(userId: string) {
+export async function listAttendanceHistoryForUser(userId: string, limit = HISTORY_LIMIT) {
     return db.query.attendances.findMany({
         where: eq(attendances.userId, userId),
         orderBy: desc(attendances.scannedAt),
-        limit: HISTORY_LIMIT,
+        limit,
         with: historyRelations,
     });
 }

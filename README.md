@@ -4,6 +4,8 @@
 
 🌐 **Akses Aplikasi**: [https://presentsync.vercel.app](https://presentsync.vercel.app)
 
+🛠️ **Untuk pengembang**: lihat [Panduan Pengembang](docs/DEVELOPMENT.md).
+
 ---
 
 ## Daftar Isi

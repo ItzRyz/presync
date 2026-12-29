@@ -24,7 +24,9 @@
 .DS_Store
 *.pem
 *.crt
-/docs
+/docs/*
+!/docs/DEVELOPMENT.md
+!/docs/DECISIONS.md
 
 # debug
 npm-debug.log*
